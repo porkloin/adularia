@@ -2,7 +2,7 @@
   <img src="docs/moon.svg" width="384" alt="Three moons above ADULARIA">
 </p>
 
-container-isolated [Moonshine](https://github.com/hgaiser/moonshine) game streaming servers on Linux with rootless Podman
+Run multiple container-isolated [Moonshine](https://github.com/hgaiser/moonshine) game streaming servers on Linux with rootless Podman.
 
 ## Prerequisites
 
