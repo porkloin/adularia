@@ -7,8 +7,8 @@ Run multiple container-isolated [Moonshine](https://github.com/hgaiser/moonshine
 ## Prerequisites
 
 - Linux x86-64 with systemd, sudo and rootless Podman 5.4+. Install any missing packages for your distro.
-  - **Fedora 44** (SELinux) `sudo dnf install podman passt skopeo nftables iproute shadow-utils container-selinux policycoreutils libselinux-utils`
-  - **Ubuntu 26.04** (AppArmor) `sudo apt install podman passt skopeo nftables iproute2 uidmap apparmor`
+  - **Fedora 44** (SELinux) `sudo dnf install curl tar podman passt skopeo nftables iproute shadow-utils container-selinux policycoreutils libselinux-utils`
+  - **Ubuntu 26.04** (AppArmor) `sudo apt install curl tar podman passt skopeo nftables iproute2 uidmap apparmor`
 - AMD RDNA 2+ or Intel Arc with Vulkan video encoding and working GPU drivers
   - NVIDIA RTX with 32-bit driver libraries and NVIDIA Container Toolkit 1.20.3+ (experimental, untested, [open an issue](https://github.com/porkloin/adularia/issues/new) if you try it)
 - [Moonlight](https://moonlight-stream.org/) 6.0+
@@ -18,18 +18,10 @@ Run multiple container-isolated [Moonshine](https://github.com/hgaiser/moonshine
 
 ### 1. Install and create a host
 
-For optional image verification, download [cosign.pub](cosign.pub) to this directory first.
-
 ```bash
-# Pull the container image.
-image=ghcr.io/porkloin/adularia:latest && podman pull "$image"
-
-# Optional verification with Cosign and the repository’s cosign.pub.
-cosign verify --key ./cosign.pub "$(podman image inspect --format '{{index .RepoDigests 0}}' "$image")"
-
-# Install the CLI and host tools. Quickstart will ask for sudo.
-podman container runlabel install "$image" | tar -xz && \
-  PATH="$PWD/adularia/host:$PATH" adularia quickstart
+# Install Adularia as your regular user. Host setup asks for sudo.
+# sudo is only required to install the CLI and configure the host. Containers run rootless.
+curl -fsSL https://raw.githubusercontent.com/porkloin/adularia/main/install.sh | sh
 
 # Create and start your first server.
 adularia add bigbrother
@@ -129,6 +121,7 @@ adularia tag edge --id bigbrother
 | Gateway | Filters private IPv4 destinations and blocks IPv6 forwarding. | Client replies, gateway DNS and public TCP/UDP, including proxies. |
 | Pairing | `adularia pairing off` blocks new Moonlight pairings. | Paired clients keep access. Use `adularia pairing on` to add another device. |
 
+- The [installer](install.sh) verifies the image against the [Cosign public key](cosign.pub) before running it.
 - Keep the host’s `adularia` account out of the `input` group to protect physical input devices.
 
 ## Roadmap
