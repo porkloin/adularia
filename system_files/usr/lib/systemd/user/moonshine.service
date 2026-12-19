@@ -1,0 +1,18 @@
+# Moonshine as one of gamer's user services (the package ships a system template, moonshine@.service, for hosts with a
+# system manager; this container has none).
+[Unit]
+Description=Streaming server using the NVIDIA GameStream / Moonlight protocol
+After=pipewire.socket pipewire-pulse.socket
+
+[Service]
+ExecStart=/usr/bin/start-moonshine.sh %h/.config/moonshine/config.toml
+Environment=MOONSHINE_LOG=moonshine=info
+Restart=always
+# Moonshine (0.21+) gives each application's sandbox a systemd user manager of its own, which must create
+# its own cgroups. Moonshine itself runs in the `main` subgroup. (Moonshine's shipped moonshine@.service
+# sets the same; this container has no system manager, so the user unit carries it.)
+Delegate=yes
+DelegateSubgroup=main
+
+[Install]
+WantedBy=default.target

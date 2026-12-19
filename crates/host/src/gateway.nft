@@ -1,0 +1,59 @@
+# Replacing a previous game pod's policy is one atomic transaction.
+add table inet adularia
+delete table inet adularia
+table inet adularia {
+    set lan { type ipv4_addr; flags interval; auto-merge; @lan@ }
+    set tail { type ipv4_addr; flags interval; auto-merge; elements = { @tail@ } }
+    set private {
+        type ipv4_addr; flags interval; auto-merge;
+        elements = {
+            0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16,
+            172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24, 192.88.99.0/24,
+            192.168.0.0/16, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24,
+            224.0.0.0/3, @routes@
+        }
+    }
+
+    chain input {
+        type filter hook input priority filter; policy accept;
+        # Only responses to the optional panel relay may reach the gateway from games.
+        iifname "game0" ip saddr 10.233.253.2 tcp sport @ui@ ct direction reply ct state established accept
+        iifname "game0" drop
+        @https@
+        iifname "tailscale0" drop
+    }
+
+    chain ingress {
+        type nat hook prerouting priority dstnat; policy accept;
+        iifname "@wan@" ip saddr @lan fib daddr type local tcp dport { @tcp@ } dnat ip to 10.233.253.2
+        iifname "tailscale0" ip saddr @tail fib daddr type local tcp dport { @tcp@ } dnat ip to 10.233.253.2
+        iifname "@wan@" ip saddr @lan fib daddr type local udp dport { @udp@ } dnat ip to 10.233.253.2
+        iifname "tailscale0" ip saddr @tail fib daddr type local udp dport { @tail_udp@ } dnat ip to 10.233.253.2
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        meta nfproto ipv6 drop
+        ct state invalid drop
+        iifname "game0" ip saddr != 10.233.253.2 drop
+        oifname "game0" ip daddr != 10.233.253.2 drop
+
+        # Check sources and ports even on flows that already have a NAT binding.
+        iifname "@wan@" oifname "game0" ip saddr @lan ct status dnat tcp dport { @tcp@ } accept
+        iifname "tailscale0" oifname "game0" ip saddr @tail ct status dnat tcp dport { @tcp@ } accept
+        iifname "@wan@" oifname "game0" ip saddr @lan ct status dnat udp dport { @udp@ } accept
+        iifname "tailscale0" oifname "game0" ip saddr @tail ct status dnat udp dport { @tail_udp@ } accept
+        iifname "game0" oifname "@wan@" ip daddr @lan ct status dnat ct direction reply ct state established accept
+        iifname "game0" oifname "tailscale0" ip daddr @tail ct status dnat ct direction reply ct state established accept
+
+        iifname "@wan@" oifname "game0" ct direction reply ct state established accept
+        iifname "game0" oifname "@wan@" ip daddr 169.254.1.1 meta l4proto { tcp, udp } th dport 53 accept
+        iifname "game0" ip daddr @private drop
+        iifname "game0" oifname "@wan@" meta l4proto { tcp, udp } accept
+    }
+
+    chain egress {
+        type nat hook postrouting priority srcnat; policy accept;
+        oifname "@wan@" ip saddr 10.233.253.2 masquerade
+    }
+}

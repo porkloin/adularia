@@ -1,0 +1,9 @@
+[package]
+name = "adularia-common"
+version = "0.2.0"
+edition = "2024"
+publish = false
+license = "BSD-2-Clause"
+
+[dependencies]
+anyhow.workspace = true
