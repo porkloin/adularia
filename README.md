@@ -2,8 +2,7 @@
   <img src="docs/moon.svg" width="384" alt="Three moons above ADULARIA">
 </p>
 
-Run one or more container-isolated [Moonshine](https://github.com/hgaiser/moonshine)
-game streaming servers for trusted players on Linux with rootless Podman.
+container-isolated [Moonshine](https://github.com/hgaiser/moonshine) game streaming servers on Linux with rootless Podman
 
 ## Prerequisites
 
@@ -17,8 +16,6 @@ game streaming servers for trusted players on Linux with rootless Podman.
 
 ## Quick start
 
-Run these commands as your regular user in an empty directory. `quickstart` uses sudo to install the CLI, configure virtual input and set up SELinux or AppArmor. No manual Quadlet or policy edits are needed.
-
 ### 1. Install and create a host
 
 For optional image verification, download [cosign.pub](cosign.pub) to this directory first.
@@ -30,7 +27,7 @@ image=ghcr.io/porkloin/adularia:latest && podman pull "$image"
 # Optional verification with Cosign and the repository’s cosign.pub.
 cosign verify --key ./cosign.pub "$(podman image inspect --format '{{index .RepoDigests 0}}' "$image")"
 
-# Install the CLI and host tools for rootless Quadlets.
+# Install the CLI and host tools. Quickstart will ask for sudo.
 podman container runlabel install "$image" | tar -xz && \
   PATH="$PWD/adularia/host:$PATH" adularia quickstart
 
