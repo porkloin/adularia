@@ -1,0 +1,437 @@
+//! Resolve one release without moving a local tag used by unselected servers.
+use crate::{
+    install::{self, REPO},
+    servers::{output, systemctl},
+};
+use adularia_common::run;
+use anyhow::{Context, Result, bail, ensure};
+use std::{
+    collections::BTreeMap,
+    env,
+    ffi::OsString,
+    fs,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
+
+const PIN: &str = "90-adularia-image.conf";
+const HEADER: &str = "# Managed by adularia update-container\n[Container]\nImage=";
+
+fn tag(value: &str) -> Result<&'static str> {
+    match value {
+        "latest" => Ok("latest"),
+        "edge" => Ok("edge"),
+        _ => bail!("expected latest or edge"),
+    }
+}
+
+pub fn default_tag(config: &Path) -> Result<&'static str> {
+    match fs::read_to_string(config.join("adularia/image-tag")) {
+        Ok(value) => tag(value.trim()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok("latest"),
+        Err(e) => Err(e.into()),
+    }
+}
+
+pub fn template(config: &Path, unit: String) -> Result<String> {
+    if default_tag(config)? == "edge" {
+        let image = release("edge")?;
+        Ok(unit.replace(
+            &format!("Image={REPO}:latest"),
+            &format!("Image={image}\n# Tag=edge"),
+        ))
+    } else {
+        Ok(unit)
+    }
+}
+
+pub fn version(dir: &Path, name: &str, running: bool) -> Result<()> {
+    let target = Target::read(dir, name.to_owned())?;
+    let channel = target.channel(dir)?;
+    let unit = fs::read_to_string(dir.join(format!("{name}.container")))?;
+    let image = target
+        .old
+        .as_deref()
+        .unwrap_or(&unit)
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("Image="))
+        .context("missing image")?;
+    let digest = if let Some((_, digest)) = image.split_once('@') {
+        digest.to_owned()
+    } else {
+        let result = Command::new("podman")
+            .args(["image", "inspect", "--format", "{{.Digest}}", image])
+            .output()?;
+        if result.status.success() {
+            String::from_utf8(result.stdout)?.trim().to_owned()
+        } else {
+            "unresolved locally".to_owned()
+        }
+    };
+    let live = if running {
+        output(Command::new("podman").args([
+            "container",
+            "inspect",
+            "--format",
+            "{{.ImageDigest}}",
+            name,
+        ]))?
+    } else {
+        "stopped".to_owned()
+    };
+    println!("{name} (updates: {channel})");
+    if !image.contains('@') {
+        println!("  reference {image}");
+    }
+    println!("  image     {digest}\n  container {}", live.trim());
+    Ok(())
+}
+
+pub fn installed(dir: &Path, name: &str) -> Result<&'static str> {
+    let target = Target::read(dir, name.to_owned())?;
+    target.channel(dir)
+}
+
+fn release(channel: &str) -> Result<String> {
+    let raw = output(Command::new("skopeo").args([
+        "inspect",
+        "--no-tags",
+        "--format",
+        "{{.Digest}}",
+        &format!("docker://{REPO}:{channel}"),
+    ]))
+    .context("install skopeo and check access to the Adularia registry")?;
+    let hash = raw
+        .trim()
+        .strip_prefix("sha256:")
+        .context("missing release digest")?;
+    ensure!(
+        hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()),
+        "invalid release digest"
+    );
+    let image = format!("{REPO}@sha256:{hash}");
+
+    // Require the embedded key even when a user policy would accept unsigned pulls.
+    let tmp = tempfile::tempdir()?;
+    let key = tmp.path().join("cosign.pub");
+    fs::write(&key, install::PUB)?;
+    let policy = tmp.path().join("policy.json");
+    fs::write(
+        &policy,
+        serde_json::to_vec(&serde_json::json!({
+            "default":[{"type":"reject"}],
+            "transports":{"docker":{(REPO):[{"type":"sigstoreSigned","keyPath":key,"signedIdentity":{"type":"matchRepository"}}]}}
+        }))?,
+    )?;
+    println!("Fetching signed {channel} release {image}");
+    run(Command::new("podman")
+        .args(["pull", "--quiet", "--policy=always", "--signature-policy"])
+        .arg(policy)
+        .arg(&image))
+    .context("failed to pull a signed Adularia release")?;
+    if channel == "edge" {
+        let runtime = output(Command::new("podman").args([
+            "image",
+            "inspect",
+            "--format",
+            r#"{{index .Labels "io.github.porkloin.adularia.runtime"}}"#,
+            &image,
+        ]))?;
+        ensure!(
+            runtime.trim() == "v2",
+            "edge predates the v2 runtime. Wait for a compatible edge build"
+        );
+    }
+    Ok(image)
+}
+
+fn update_cli(image: &str) -> Result<()> {
+    let cache = PathBuf::from(env::var_os("HOME").context("missing HOME")?).join(".cache");
+    fs::create_dir_all(&cache)?;
+    let tmp = tempfile::tempdir_in(cache)?;
+    let archive = tmp.path().join("host.tar.gz");
+    run(Command::new("podman")
+        .args([
+            "run",
+            "--rm",
+            "--pull=never",
+            "--network=none",
+            "--read-only",
+            "--cap-drop=all",
+            "--security-opt=no-new-privileges",
+            "--entrypoint=adularia-host-bundle",
+            image,
+        ])
+        .stdout(Stdio::from(fs::File::create(&archive)?)))
+    .context("host bundle export failed")?;
+    let exe = Command::new("tar")
+        .arg("-xzOf")
+        .arg(archive)
+        .arg("adularia/host/adularia-host")
+        .output()?;
+    ensure!(
+        exe.status.success() && exe.stdout.starts_with(b"\x7fELF"),
+        "invalid CLI in host bundle"
+    );
+    if fs::read(install::BIN).is_ok_and(|old| old == exe.stdout) {
+        println!("CLI already current");
+        return Ok(());
+    }
+    let path = tmp.path().join("adularia-host");
+    install::write(
+        path.to_str().context("invalid cache path")?,
+        &exe.stdout,
+        0o700,
+    )?;
+    run(Command::new("sudo").arg(path).arg("install-cli"))?;
+    println!("Updated CLI and host helper");
+    Ok(())
+}
+
+struct Target {
+    name: String,
+    pin: PathBuf,
+    old: Option<String>,
+}
+
+impl Target {
+    fn read(dir: &Path, name: String) -> Result<Self> {
+        let overrides = dir.join(format!("{name}.container.d"));
+        let pin = overrides.join(PIN);
+        let mut old = None;
+        if overrides.try_exists()? {
+            for entry in fs::read_dir(&overrides)? {
+                let file = entry?.path();
+                if file.extension().is_none_or(|e| e != "conf") {
+                    continue;
+                }
+                let text = fs::read_to_string(&file)?;
+                if file == pin {
+                    ensure!(
+                        !file.is_symlink()
+                            && text.starts_with(&format!("{HEADER}{REPO}@sha256:"))
+                            && (text.lines().count() == 3
+                                || (text.lines().count() == 4
+                                    && matches!(
+                                        text.lines().nth(3),
+                                        Some("# Tag=edge" | "# Tag=latest")
+                                    ))),
+                        "review {}",
+                        file.display()
+                    );
+                    old = Some(text);
+                } else {
+                    ensure!(
+                        !text
+                            .lines()
+                            .any(|l| l.split_once('=').is_some_and(|(k, _)| k.trim() == "Image")),
+                        "custom image override in {}",
+                        file.display()
+                    );
+                }
+            }
+        }
+        Ok(Self { name, pin, old })
+    }
+
+    fn channel(&self, dir: &Path) -> Result<&'static str> {
+        if let Some(old) = &self.old {
+            return tag(old
+                .lines()
+                .nth(3)
+                .and_then(|l| l.strip_prefix("# Tag="))
+                .unwrap_or("latest"));
+        }
+        let unit = fs::read_to_string(dir.join(format!("{}.container", self.name)))?;
+        Ok(
+            if unit
+                .lines()
+                .any(|l| l == "# Tag=edge" || l == format!("Image={REPO}:edge"))
+            {
+                "edge"
+            } else {
+                "latest"
+            },
+        )
+    }
+
+    fn write(&self, data: &str) -> Result<()> {
+        install::write(
+            self.pin.to_str().context("invalid unit path")?,
+            data.as_bytes(),
+            0o644,
+        )
+    }
+
+    fn activate(&self, units: &Path, relay: bool, channel: &str, image: &str) -> Result<()> {
+        let service = format!("{}.service", self.name);
+        let pin = format!("{HEADER}{image}\n# Tag={channel}\n");
+        let changed = self.old.as_ref() != Some(&pin);
+        let active =
+            output(systemctl().args(["show", "--property=ActiveState", "--value", &service]))?;
+        let digest = image.split_once('@').context("missing image digest")?.1;
+        let current = || -> Result<String> {
+            Ok(output(Command::new("podman").args([
+                "container",
+                "inspect",
+                "--format",
+                "{{.ImageDigest}}",
+                &self.name,
+            ]))?
+            .trim()
+            .to_owned())
+        };
+        let previous = match active.trim() {
+            "active" => Some(current()?),
+            "inactive" | "failed" => None,
+            _ => bail!("{service} is in transition. Retry after startup or shutdown"),
+        };
+        let restart = previous.as_deref().is_some_and(|d| d != digest);
+        let cycle = |recover: bool| -> Result<()> {
+            if relay {
+                run(systemctl().args([if recover { "restart" } else { "try-restart" }, &service]))
+            } else {
+                crate::servers::start(units, &self.name, true)
+            }
+        };
+        if changed {
+            self.write(&pin)?;
+        }
+        let apply = || -> Result<()> {
+            if changed {
+                run(systemctl().arg("daemon-reload"))?;
+            }
+            if restart {
+                cycle(false)?;
+                ensure!(
+                    current()? == digest,
+                    "{service} did not start on the selected digest"
+                );
+            }
+            Ok(())
+        };
+        if let Err(err) = apply() {
+            if changed {
+                if let Some(old) = &self.old {
+                    self.write(old)?;
+                } else {
+                    fs::remove_file(&self.pin)?;
+                }
+                run(systemctl().arg("daemon-reload"))?;
+            }
+            if let Some(old) = previous.filter(|d| d != digest) {
+                let recover = || -> Result<()> {
+                    cycle(true)?;
+                    if current().as_deref().ok() != Some(old.as_str()) {
+                        run(systemctl().args(["stop", &service]))?;
+                        bail!("could not verify original digest {old}. Stopped {service}");
+                    }
+                    Ok(())
+                };
+                recover().with_context(|| {
+                    format!("update failed ({err:#}) and could not restore {service}")
+                })?;
+            }
+            return Err(err).with_context(|| format!("failed to update {service}"));
+        }
+        let result = if restart {
+            "restarted"
+        } else if changed {
+            "pinned"
+        } else {
+            "already current"
+        };
+        println!("{}: {result}", self.name);
+        Ok(())
+    }
+}
+
+pub fn run_update(cmd: &str, args: &[OsString], servers: &BTreeMap<String, PathBuf>) -> Result<()> {
+    let (requested, args) = if cmd == "tag" {
+        let (value, rest) = args
+            .split_first()
+            .context("usage: adularia tag latest|edge [--id NAME]")?;
+        (Some(tag(value.to_str().context("invalid tag")?)?), rest)
+    } else {
+        (None, args)
+    };
+    let selected = match args {
+        [flag] if cmd == "tag" && flag == "--global" => None,
+        [] => None,
+        [name] if matches!(cmd, "update-container" | "tag") => {
+            let name = name.to_str().context("invalid name")?;
+            ensure!(
+                servers.contains_key(name),
+                "unknown server {name}. Run adularia list"
+            );
+            Some(name)
+        }
+        _ => bail!(
+            "usage: adularia tag latest|edge [--id NAME] | update [--id NAME] | update-cli | update-container [--id NAME]"
+        ),
+    };
+    let mut targets = Vec::new();
+    let config = PathBuf::from(env::var_os("HOME").context("missing HOME")?).join(".config");
+    let units = config.join("containers/systemd");
+    for (name, dir) in servers {
+        if selected.is_some_and(|s| s != name) {
+            continue;
+        }
+        ensure!(
+            dir == &units,
+            "update externally managed {name} through its installer"
+        );
+        let game = Target::read(dir, name.clone())?;
+        let channel = requested.unwrap_or(game.channel(dir)?);
+        targets.push((game, channel, false));
+        let relay = format!("{name}-web");
+        let path = dir.join(format!("{relay}.container"));
+        if path.try_exists()? {
+            let text = fs::read_to_string(path)?;
+            if text.lines().any(|l| l == format!("Pod={name}-gateway.pod"))
+                && text.lines().any(|l| {
+                    l.strip_prefix("Image=")
+                        .is_some_and(|i| i.split([':', '@']).next() == Some(REPO))
+                })
+            {
+                targets.push((Target::read(dir, relay)?, channel, true));
+            }
+        }
+    }
+    ensure!(
+        cmd != "update-container" || !targets.is_empty(),
+        "no installed servers. Run adularia list"
+    );
+    let cli = matches!(cmd, "update" | "update-cli");
+    let mut images = BTreeMap::new();
+    for channel in targets
+        .iter()
+        .map(|(_, c, _)| *c)
+        .chain(requested)
+        .chain(cli.then_some("latest"))
+    {
+        if let std::collections::btree_map::Entry::Vacant(entry) = images.entry(channel) {
+            entry.insert(release(channel)?);
+        }
+    }
+    if cli {
+        update_cli(&images["latest"])?;
+    }
+    for (target, channel, relay) in targets {
+        target.activate(&units, relay, channel, &images[channel])?;
+    }
+    if let Some(channel) = requested
+        && selected.is_none()
+    {
+        install::write(
+            config
+                .join("adularia/image-tag")
+                .to_str()
+                .context("invalid config path")?,
+            channel.as_bytes(),
+            0o644,
+        )?;
+        println!("Default image tag: {channel}");
+    }
+    Ok(())
+}

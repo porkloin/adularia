@@ -1,0 +1,16 @@
+[Unit]
+BindsTo=adularia-gateway-pod.service
+After=adularia-gateway-pod.service
+
+[Pod]
+PodName=adularia
+Network=none
+UIDMap=0:1:65536
+GIDMap=0:1:65536
+PodmanArgs=--share=net,uts
+ShmSize=1g
+
+[Service]
+# The game container starts only after this hook succeeds.
+EnvironmentFile=%h/.config/adularia/adularia.env
+ExecStartPost=/usr/local/libexec/adularia/adularia-host-setup gateway adularia

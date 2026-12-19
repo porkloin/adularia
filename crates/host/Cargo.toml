@@ -1,0 +1,16 @@
+[package]
+name = "adularia-host"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "BSD-2-Clause"
+
+[dependencies]
+anyhow.workspace = true
+adularia-common.workspace = true
+nix.workspace = true
+rustix = { version = "1", features = ["fs"] }
+tempfile.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }

@@ -1,0 +1,16 @@
+# Optional loopback backend for Tailscale Serve. No host port or credentials.
+[Container]
+ContainerName=%N
+Image=ghcr.io/porkloin/adularia:latest
+Pod=adularia-gateway.pod
+User=1000
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+Entrypoint=/usr/bin/systemd-socket-activate
+Exec=-l 127.0.0.1:47990 /usr/lib/systemd/systemd-socket-proxyd 10.233.253.2:${ADULARIA_WEB_PORT}
+
+[Service]
+EnvironmentFile=%h/.config/adularia/adularia.env
+ExecCondition=/usr/bin/test -n "${ADULARIA_WEB_PORT}"
+Restart=on-failure

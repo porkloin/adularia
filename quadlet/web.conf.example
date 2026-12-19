@@ -1,0 +1,4 @@
+# Optional adularia-tailscale.container.d/web.conf. Configure Moonshine and
+# restrict access in your tailnet policy before enabling this proxy.
+[Service]
+ExecStartPost=/usr/bin/timeout 120 /bin/sh -c 'until /usr/bin/podman exec %N tailscale serve --bg --https=443 http://127.0.0.1:47990; do sleep 2; done'

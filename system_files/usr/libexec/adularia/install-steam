@@ -1,0 +1,22 @@
+#!/usr/bin/bash
+set -euo pipefail
+[[ $(id -u) == 1000 ]]
+dest="$HOME/.local/share/adularia"
+mkdir -p "$dest"
+cd "$dest"
+if [[ -x steam/bin_steam.sh && -s steam/bootstraplinux_ubuntu12_32.tar.xz ]]; then
+    echo 'Steam launcher already installed.'
+    exit 0
+fi
+tmp=$(mktemp -d .steam.XXXXXXXX)
+trap 'rm -rf -- "$tmp"' EXIT
+curl -q --fail --silent --show-error --location --proto '=https' --retry 2 --max-time 180 \
+    https://repo.steampowered.com/steam/pool/steam/s/steam/steam-launcher_1.0.0.87_amd64.deb \
+    -o "$tmp/steam.deb"
+echo "765aba9a0ed339a50226ceb614fcc9879a991ba184098bc8de920efb12c714a4  $tmp/steam.deb" | sha256sum -c -
+ar p "$tmp/steam.deb" data.tar.xz | tar -xJ -C "$tmp" ./usr/lib/steam ./usr/share/doc/steam
+mv "$tmp/usr/share/doc/steam" "$tmp/usr/lib/steam/doc"
+test -x "$tmp/usr/lib/steam/bin_steam.sh"
+test -s "$tmp/usr/lib/steam/bootstraplinux_ubuntu12_32.tar.xz"
+mv -T "$tmp/usr/lib/steam" steam
+echo 'Steam launcher installed. Launch Steam in Moonlight to finish setup.'

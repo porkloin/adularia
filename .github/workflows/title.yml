@@ -1,0 +1,15 @@
+name: PR title
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+permissions: {}
+jobs:
+  conventional:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check squash commit title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|chore|build|ci|perf|refactor|revert|style|test)(\([^)]+\))?!?: [^[:space:]].*$'
+          [[ "$TITLE" =~ $pattern ]] || { echo 'Use a Conventional Commit title, e.g. feat(host): support multiple GPUs'; exit 1; }
