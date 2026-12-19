@@ -97,15 +97,14 @@ fn nvidia_requires_cdi_and_keeps_confinement() {
     let home = temp.path();
     let bin = home.join("host");
     fs::create_dir(&bin).unwrap();
-    let exe = bin.join("adularia-host");
-    fs::copy(env!("CARGO_BIN_EXE_adularia-host"), &exe).unwrap();
+    let exe = env!("CARGO_BIN_EXE_adularia-host");
     let fake = |name: &str, body: &str| {
         let path = bin.join(name);
         fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
     };
     let run = || {
-        Command::new(&exe)
+        Command::new(exe)
             .args(["add", "demo", "--tailscale-only"])
             .env_clear()
             .env("HOME", home)
