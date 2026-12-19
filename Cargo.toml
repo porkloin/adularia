@@ -26,6 +26,8 @@ anyhow.workspace = true
 adularia-common.workspace = true
 nix = { workspace = true, features = ["process"] }
 signal-hook = "0.3"
+keyvalues-parser = "0.2.4"
+tempfile.workspace = true
 
 [[bin]]
 name = "adularia"

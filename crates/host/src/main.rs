@@ -5,6 +5,7 @@ mod gpu;
 mod info;
 mod install;
 mod instance;
+mod manifests;
 mod servers;
 mod setup;
 mod update;

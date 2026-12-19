@@ -26,15 +26,12 @@ curl -fsSL https://raw.githubusercontent.com/porkloin/adularia/main/install.sh |
 # Create and start your first server.
 adularia add bigbrother
 
-# Install Steam.
-adularia application add steam
-
 # Optional: install other software in your home directory so it survives updates.
 adularia shell --id bigbrother
 ```
 
 > [!NOTE]
-> The first time you launch Steam on a new server, you may see a black screen for up to 30 seconds.
+> Steam installs on first launch. You may see a black screen for about 30 seconds while it downloads.
 
 ### 2. Pair a client and choose remote access settings
 
@@ -59,8 +56,9 @@ adularia pairing off --id bigbrother
 ### 3. Import existing game downloads from the host
 
 ```bash
-# Quit desktop Steam and import your games. In Steam, add /libraries/main under Settings → Storage.
-adularia mount "$HOME/.local/share/Steam/steamapps/common" && adularia restart --id bigbrother
+# Quit desktop Steam and end the stream. Steam detects installed games on restart.
+adularia mount "$HOME/.local/share/Steam/steamapps/common" --id bigbrother
+adularia restart --id bigbrother
 ```
 
 ### 4. Set up and secure a second streaming container
@@ -68,7 +66,6 @@ adularia mount "$HOME/.local/share/Steam/steamapps/common" && adularia restart -
 ```bash
 # Create a second server with a separate Steam login and library on the same GPU.
 adularia add littlebrother
-adularia application add steam --id littlebrother
 
 # Give the second server its own Tailscale node.
 adularia tailscale --id littlebrother
