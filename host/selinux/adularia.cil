@@ -1,0 +1,17 @@
+; adularia's SELinux module, for hosts with SELinux enforcing:  sudo semodule -i adularia.cil  (remove: semodule -r adularia)
+;
+; The container runs as container_userns_t, the stock type for containers that make their own namespaces, because
+; Steam does: its bwrap sandbox (steamwebhelper, the Steam Linux Runtime, Proton) builds a mount namespace inside the
+; container and remounts what it binds into it read-only. container_userns_t may mount but not remount:
+;  - device_t: the bind mounts of device nodes podman put in the container (/dev/null, /dev/dri/*, /dev/input).
+;  - tmpfs_t: the tmpfs bwrap mounts itself (where it writes the sandbox's /etc/passwd), owned by the container's own
+;    user namespace.
+; A remount of a bind mount only changes that mount's flags. Reconfiguring a filesystem the container didn't mount
+; needs CAP_SYS_ADMIN in that filesystem's user namespace, which no rootless container has, so neither rule reaches
+; beyond the container.
+(allow container_userns_t device_t (filesystem (remount)))
+(allow container_userns_t tmpfs_t (filesystem (remount)))
+; And one thing every ordinary container (container_t, via svirt_sandbox_domain) already has: execmod on its own files
+; (container_file_t, the :z/:Z volumes). Wine needs it to run Windows DLLs with text relocations; without it every
+; Proton game exits at once.
+(allow container_userns_t container_file_t (file (execmod)))

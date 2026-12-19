@@ -1,0 +1,75 @@
+# Example rootless quadlet: ~/.config/containers/systemd/adularia.container
+# Host prerequisites: `sudo host/adularia install <user>` (see host/README.md).
+[Unit]
+Description=adularia headless gaming (Moonshine + Steam)
+
+[Container]
+ContainerName=adularia
+Image=ghcr.io/porkloin/adularia:latest
+# Run adularia update-container between streams. It pins the release in a drop-in.
+
+# The game pod has only a private link to the filtered gateway.
+Pod=adularia.pod
+Volume=%t/%N-resolv.conf:/etc/resolv.conf:ro,Z
+
+# The pod owns the user namespace too (its UIDMap/GIDMap); containers in it inherit the map.
+# The image's init starts as root only to hand gamer the container's cgroup and runtime dirs, then
+# runs gamer's systemd user manager with no capabilities and no_new_privs. --systemd=always makes
+# the cgroup tree writable and /run a tmpfs.
+User=0
+PodmanArgs=--systemd=always
+
+# Allow nested bubblewrap under SELinux with the host module and private IPC.
+SecurityLabelType=container_userns_t
+
+# Read-only root: nothing outside the home volume can drift. Podman adds tmpfs on /run, /tmp and /var/tmp.
+ReadOnly=true
+
+# Everything personal lives here: Steam login, client, library, Moonshine config, pairing cert, shader caches.
+Volume=%h/games/home:/home/gamer:Z
+
+# gamer's state dir, in a folder of its own so the host can read the streaming flag adularia-session keeps fresh
+# (%h/games/state/streaming; ignore flags older than 15 seconds).
+Volume=%h/games/state:/home/gamer/.local/state/adularia:Z
+
+# A stable per-install machine ID (created once by ExecStartPre below), since the image's is empty and the root is read-only.
+Volume=%h/games/machine-id:/etc/machine-id:ro,Z
+
+# GPU, plus virtual input. /dev/input is bound as a directory because Moonshine creates gamepads at runtime.
+AddDevice=/dev/dri
+AddDevice=/dev/uinput
+AddDevice=/dev/uhid
+Volume=/dev/input:/dev/input
+
+# No cap on processes: whatever a session runs (a game, a benchmark, a compiler) gets the machine, as on a desktop.
+# Podman's default (2048) is too low for some games. To be a friendlier neighbour, cap memory and weight CPU instead,
+# in [Service] below.
+PidsLimit=-1
+
+# Podman's default seccomp filter only allows kcmp(2) with SYS_PTRACE; Moonshine needs kcmp to validate its DMA-BUF import cache.
+# The capability stays inside the container's user namespace, and Moonshine itself runs unprivileged as gamer.
+AddCapability=SYS_PTRACE
+# Moonshine (0.20+) runs every app in a bubblewrap sandbox, which mounts a fresh /proc and recursively rebinds /.
+# Podman's masked paths under /proc are over-mounts owned by container root, and a sandbox in a user namespace can't
+# copy them: bwrap dies with "Can't mount tmpfs on /dev" / "Can't mount proc on /proc". Unmasking /proc removes the
+# over-mounts. This exposes more kernel information through procfs.
+Unmask=/proc/*
+
+[Service]
+# Inside `podman unshare`, gamer is uid 1001 (container uid N is N + 1 there). A stream can't outlive the container,
+# so drop a stale streaming flag: a host watching it would otherwise wait on a dead session.
+ExecStartPre=/usr/bin/podman unshare install -d -m 0755 -o 1001 -g 1001 %h/games/home %h/games/state
+# Prepare the nested mount as gamer so Podman does not create .local as container root.
+ExecStartPre=/usr/bin/podman unshare sh -c 'cd "$$1" && exec setpriv --reuid=1001 --regid=1001 --clear-groups mkdir -p .local/state' sh %h/games/home
+ExecStartPre=/usr/bin/podman unshare rm -f %h/games/state/streaming
+ExecStartPre=/bin/sh -c 'test -s %h/games/machine-id || systemd-id128 new > %h/games/machine-id'
+# Optional resource limits (off by default: a stream gets the whole machine). Memory as a share of RAM, CPU as a
+# weight against the rest of the user's services (default 100), never a hard quota.
+#MemoryHigh=75%
+#MemoryMax=85%
+#CPUWeight=50
+Restart=on-failure
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

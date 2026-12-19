@@ -1,0 +1,141 @@
+name: build
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "20 10 * * *"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      SIGNING_SECRET:
+        required: true
+      COSIGN_PASSWORD:
+        required: true
+concurrency:
+  group: build-${{ inputs.tag || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      CHANNEL: ${{ (inputs.tag || github.event_name == 'pull_request') && 'release' || 'edge' }}
+      TAG: ${{ inputs.tag }}
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+          persist-credentials: false
+      - name: Test CLI and rootless gateway
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y nftables passt
+          cargo test --locked --workspace
+          cargo test --locked -p adularia-host --test gateway -- --ignored
+      - uses: ublue-os/remove-unwanted-software@v9
+      - name: Build image
+        run: |
+          revision=$(git rev-parse HEAD)
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/host/Cargo.toml)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ -n "$TAG" ]]; then
+            [[ "$TAG" == "v$version" ]]
+          elif [[ "$CHANNEL" == edge ]]; then
+            version="$version-edge.${revision:0:12}.$GITHUB_RUN_ID"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "REVISION=$revision" >> "$GITHUB_ENV"
+          args=(--label "org.opencontainers.image.version=$version" --build-arg "MOONSHINE_CHANNEL=$CHANNEL" --build-arg "ADULARIA_REVISION=$revision")
+          if [[ "$CHANNEL" == edge ]]; then
+            ref=$(git ls-remote https://github.com/hgaiser/moonshine.git refs/heads/main | cut -f1)
+            [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+            args+=(--build-arg "MOONSHINE_REF=$ref" --label "io.github.porkloin.adularia.moonshine-ref=$ref")
+          fi
+          podman build "${args[@]}" --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision="$revision" -t localhost/adularia:main .
+          podman run --rm --network none --entrypoint adularia-host-bundle localhost/adularia:main | tar tz
+      - name: Verify nested Bubblewrap under Ubuntu AppArmor
+        run: |
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          sudo apparmor_parser -a host/apparmor/adularia-game
+          trap 'sudo apparmor_parser -R host/apparmor/adularia-game' EXIT
+          cargo run --locked -p adularia-checks -- isolation localhost/adularia:main
+      - name: Check notices and Steam-free image
+        run: |
+          podman run --rm --network none --read-only --user gamer --entrypoint sh localhost/adularia:main -ec '
+            test -s /usr/share/licenses/adularia/LICENSE
+            test -s /usr/share/licenses/adularia/crates.txt
+            test -s /usr/share/licenses/moonshine/LICENSE
+            test -x /usr/libexec/adularia/install-steam
+            test /home/gamer -ef /var/home/gamer
+            test -x /usr/lib/systemd/systemd-socket-proxyd
+            test -x /usr/bin/systemd-socket-activate
+            rpm -q --quiet mesa-vulkan-drivers.i686 mesa-vulkan-drivers.x86_64
+            test ! -e /usr/bin/steam
+            test ! -e /usr/lib/steam/bin_steam.sh
+            rpm -qa --qf "%{NEVRA}\t%{SOURCERPM}\t%{LICENSE}\n"
+          ' > packages.tsv
+          test -s packages.tsv
+          if grep -E '^steam-[0-9]' packages.tsv; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ github.run_attempt }}
+          path: packages.tsv
+      - uses: sigstore/cosign-installer@v3
+        if: vars.PUBLISH_IMAGES == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      - name: Publish signed release
+        if: vars.PUBLISH_IMAGES == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$COSIGN_PRIVATE_KEY" && test -n "$COSIGN_PASSWORD" || exit 1
+          echo "$GH_TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "$GH_TOKEN" | cosign login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y skopeo
+          fi
+          retry() {
+            local attempt
+            for attempt in 1 2 3; do
+              "$@" && return 0
+              if (( attempt < 3 )); then sleep $((attempt * 15)); fi
+            done
+            return 1
+          }
+          retry podman push --digestfile digest localhost/adularia:main "$IMAGE:build-$REVISION-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          ref="$IMAGE@$(cat digest)"
+          cosign sign -y --key env://COSIGN_PRIVATE_KEY "$ref"
+          cosign verify --key cosign.pub "$ref" >/dev/null
+          if [[ "$CHANNEL" == release ]]; then
+            tags=$(skopeo list-tags "docker://$IMAGE" | jq -er '.Tags[]')
+            newest=$(printf "%s\n" "$tags" "$VERSION" | grep -Ex "[0-9]+[.][0-9]+[.][0-9]+" | sort -V | tail -1)
+            if [[ "$newest" != "$VERSION" ]] || grep -Fxq "$VERSION" <<< "$tags"; then
+              echo "Refusing to replace an existing or newer release"
+              exit 1
+            fi
+          fi
+          promote() {
+            retry skopeo copy --preserve-digests "docker://$ref" "docker://$IMAGE:$1"
+          }
+          if [[ "$CHANNEL" == edge ]]; then
+            promote "sha-${REVISION:0:12}"
+            promote edge
+          else
+            promote "$VERSION"
+            promote "${VERSION%.*}"
+            promote latest
+          fi

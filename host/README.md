@@ -1,0 +1,63 @@
+# Host setup
+
+Follow the [quick start](../README.md#quick-start) as a regular user.
+You need systemd, cgroup v2, Podman 5.4+ with pasta supporting `--no-splice`, `setpriv`, `getent`,
+`ip`, `nft`, `nsenter`, `sysctl`, and kernel support for `uinput` and `uhid`.
+Check that both `/etc/subuid` and `/etc/subgid` allocate your user at least 65,536 IDs.
+
+The installer records the Quadlet owner in `/etc/adularia/host.conf`, enables
+lingering for boot startup and configures Podman to require signed Adularia images.
+It creates a non-login `adularia` account for virtual input devices and installs
+boot and udev rules. On SELinux hosts it also installs a policy module and enables
+`container_manage_cgroup` system-wide.
+
+## Ubuntu and AppArmor
+
+On hosts that restrict unprivileged user namespaces, install the `apparmor` package
+and run `adularia quickstart`. The installer loads `/etc/apparmor.d/adularia-game`.
+It applies to the image’s `/usr/libexec/adularia/init` and its children so Moonshine
+and Steam can create nested sandboxes. The host-wide restriction stays enabled.
+
+When upgrading an existing installation, use the new host bundle and matching image.
+`adularia update-cli` alone does not install host policy. Check it with `sudo adularia doctor`.
+
+## NVIDIA
+
+Install the NVIDIA driver with 32-bit graphics libraries for Steam and the
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/cdi-support.html).
+Use [1.20.3 or newer](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/release-notes.html)
+for rootless containers. Check that `nvidia-ctk cdi list` includes `nvidia.com/gpu=all`.
+
+On NVIDIA-only systems, server creation requests all NVIDIA GPUs through CDI.
+With AMD or Intel graphics present, server creation defaults to Mesa. To choose
+NVIDIA for a new server, run `ADULARIA_GPU=nvidia adularia add bigbrother`.
+Use `ADULARIA_GPU=mesa` to skip NVIDIA detection.
+
+For manually maintained Quadlets, replace `AddDevice=/dev/dri` with
+`AddDevice=nvidia.com/gpu=all` in each gaming Quadlet. Keep SELinux confinement
+enabled. Run `sudo adularia doctor` to check the host driver and CDI registration.
+
+## Maintenance
+
+The installer adds `/usr/local/bin/adularia`. Run `sudo adularia doctor` to check setup.
+`pair` and `mount` detect running servers using the published image and matching pod
+and container names. Pass `--id NAME` to select one.
+
+Older mounts and permissions granted by `share-library` can still allow host writes.
+Review the existing Quadlet, its drop-ins and library ACLs before upgrading.
+
+**Updates.** Run `adularia update` as your regular user. Use `update --id NAME` for one server or `update-cli` for the CLI alone.
+Updates fetch signed images by digest. The CLI stays on `latest` and shares
+one executable with the gateway helper, replaced with sudo. Server updates pin the game and its optional
+web relay in `90-adularia-image.conf`. Only running containers on an older image
+restart. If a restart fails, the updater attempts to restore that unit's previous
+selection. Completed updates stay in place.
+
+Update commands leave Tailscale, host policy and base Quadlets alone. For changes
+to those files, use the matching release bundle or your provisioning system.
+
+**Remove.** Stop the pods, remove their user Quadlets and run
+`systemctl --user daemon-reload`. Run `sudo adularia/host/adularia uninstall`
+from the matching bundle and reboot. Data, library permissions, the account,
+`host.conf`, signature trust and lingering remain. For image-managed installs,
+remove the integration from the image instead.

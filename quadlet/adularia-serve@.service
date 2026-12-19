@@ -1,0 +1,19 @@
+[Unit]
+Description=Serve the %i Moonshine panel over Tailscale HTTPS
+BindsTo=%i.service %i-tailscale.service %i-web.service
+After=%i.service %i-tailscale.service %i-web.service
+PartOf=%i.service %i-tailscale.service %i-web.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=ADULARIA_SERVICE=%i
+ExecStart=/usr/bin/podman exec %i-tailscale tailscale serve --service=svc:${ADULARIA_SERVICE} --https=443 http://127.0.0.1:47990
+ExecStop=/usr/bin/podman exec %i-tailscale tailscale serve --service=svc:${ADULARIA_SERVICE} --https=443 off
+TimeoutStartSec=30
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=%i.service

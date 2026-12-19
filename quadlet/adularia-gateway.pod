@@ -1,0 +1,14 @@
+# Only this pod has an uplink. Remove PublishPort lines for tailnet-only use.
+[Unit]
+PartOf=adularia-pod.service
+
+[Pod]
+PodName=adularia-gateway
+Network=pasta:--no-splice,-4
+PublishPort=47984:47984/tcp
+PublishPort=47989:47989/tcp
+PublishPort=48010:48010/tcp
+PublishPort=47998-48000:47998-48000/udp
+UIDMap=0:1:65536
+GIDMap=0:1:65536
+PodmanArgs=--share=net,uts --exit-policy=continue

@@ -1,0 +1,8 @@
+# Give adularia's gamer (host account `adularia`, created by host/adularia-host install) ownership of the virtual input plumbing.
+# Mirrors Moonshine's 60-moonshine.rules, but by owner instead of group: the host's input group can't be mapped into a
+# rootless container. SECLABEL lets the SELinux-confined container use exactly these nodes; hosts without SELinux
+# ignore it.
+KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", OWNER="adularia", MODE="0600", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
+KERNEL=="uhid", OWNER="adularia", MODE="0600", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
+SUBSYSTEM=="hidraw", KERNELS=="uhid", OWNER="adularia", MODE="0600", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
+SUBSYSTEMS=="input", ATTRS{name}=="Moonshine *", OWNER="adularia", MODE="0600", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"

@@ -1,0 +1,24 @@
+# Optional. Keep this on the gateway pod. See README.md.
+[Container]
+ContainerName=%N
+Image=docker.io/tailscale/tailscale:stable
+Pod=adularia-gateway.pod
+AddDevice=/dev/net/tun
+AddCapability=NET_ADMIN
+# container_t and container_userns_t both can't create a TUN under SELinux (tstun.New: permission
+# denied); spc_t is the stock type for system containers like a VPN daemon. To tighten it, extend
+# host/selinux/adularia.cil from the AVCs (ausearch -m avc) rather than going unconfined.
+SecurityLabelType=spc_t
+Environment=TS_USERSPACE=false
+Environment=TS_STATE_DIR=/var/lib/tailscale
+Environment=TS_AUTH_ONCE=true
+Environment=TS_HOSTNAME=adularia
+Volume=%h/games/tailscale:/var/lib/tailscale:Z
+
+[Service]
+# tailscaled runs as root in the pod's user namespace; inside `podman unshare` that is uid 1.
+ExecStartPre=/usr/bin/podman unshare install -d -m 0700 -o 1 -g 1 %h/games/tailscale
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

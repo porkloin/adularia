@@ -1,0 +1,26 @@
+# Attach only to the game init path, never the host CLI, gateway or generic bwrap.
+abi <abi/4.0>,
+profile adularia-game /usr/libexec/adularia/init flags=(attach_disconnected,mediate_deleted) {
+  # Moonshine, Bubblewrap and Steam's runtime all inherit this profile.
+  userns,
+  mount,
+  umount,
+  pivot_root,
+  capability,
+  network,
+  unix,
+  dbus,
+  mqueue,
+  file,
+  signal (receive),
+  signal (send) peer=adularia-game,
+  ptrace peer=adularia-game,
+
+  # Keep kernel controls out of reach. The delegated cgroup tree stays writable.
+  deny /proc/* w,
+  deny /proc/sys/** w,
+  deny /proc/{kcore,sysrq-trigger} rwklx,
+  deny /sys/{bus,class,devices,module,power,firmware,kernel}/** wklx,
+  deny /sys/{firmware,kernel/security}/** r,
+  deny /sys/fs/{bpf,selinux}/** rwklx,
+}
