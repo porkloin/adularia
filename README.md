@@ -36,19 +36,15 @@ adularia add bigbrother
 
 # Install Steam.
 adularia application add steam
+
+# Optional: install other software in your home directory so it survives updates.
+adularia shell --id bigbrother
 ```
 
 > [!NOTE]
 > The first time you launch Steam on a new server, you may see a black screen for up to 30 seconds.
 
-For other software, use `adularia shell --id bigbrother`. Install into your home directory to keep it across updates.
-
 ### 2. Pair a client and choose remote access settings
-
-> [!WARNING]
-> Anyone with web UI access can run commands without Moonlight pairing.
-> Enable HTTPS on your tailnet and restrict panel access to trusted clients.
-> Run `adularia web off` before Tailscale login to skip the panel.
 
 ```bash
 # Show Moonlight addresses and any available web URLs.
