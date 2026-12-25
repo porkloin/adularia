@@ -20,7 +20,7 @@ RUN --mount=type=cache,dst=/var/cache/libdnf5 \
     dnf5 -y --setopt=install_weak_deps=False install \
         git cargo rust clang clang-devel gcc gcc-c++ cmake pkgconf jq patchelf \
         libcxx-devel libcxxabi-devel libdrm-devel libevdev-devel mesa-libgbm-devel opus-devel \
-        wayland-devel libxkbcommon-devel && \
+        wayland-devel libxkbcommon-devel pipewire-devel && \
     curl -fsSL -o /tmp/nfpm.tar.gz \
         "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz" && \
     echo "${NFPM_SHA256}  /tmp/nfpm.tar.gz" | sha256sum -c - && \
