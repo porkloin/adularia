@@ -234,6 +234,17 @@ impl Target {
         Ok(Self { name, pin, old })
     }
 
+    /// Whether an AMD or Intel server predates /dev/adularia. NVIDIA servers do not use it.
+    fn old_devices(&self, dir: &Path) -> Result<bool> {
+        let mut text = fs::read_to_string(dir.join(format!("{}.container", self.name)))?;
+        if let Ok(overrides) = fs::read_dir(dir.join(format!("{}.container.d", self.name))) {
+            for file in overrides.flatten() {
+                text += &fs::read_to_string(file.path())?;
+            }
+        }
+        Ok(text.contains("AddDevice=/dev/dri") && !text.contains("Volume=/dev/adularia:/dev"))
+    }
+
     fn channel(&self, dir: &Path) -> Result<&'static str> {
         if let Some(old) = &self.old {
             return tag(old
@@ -419,6 +430,12 @@ pub fn run_update(cmd: &str, args: &[OsString], servers: &BTreeMap<String, PathB
     }
     for (target, channel, relay) in targets {
         target.activate(&units, relay, channel, &images[channel])?;
+        if !relay && target.old_devices(&units)? {
+            println!(
+                "{}: native Steam Controllers need a device change. See https://github.com/porkloin/adularia/blob/main/host/README.md#existing-servers",
+                target.name
+            );
+        }
     }
     if let Some(channel) = requested
         && selected.is_none()

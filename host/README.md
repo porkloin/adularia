@@ -18,8 +18,31 @@ servers cannot be kept apart, so games do not get Steam Input's controllers.
 
 Servers use `/dev/adularia` as their `/dev`. The host setup creates it at boot with a few
 basic devices, and a second service adds the `hidraw` nodes of Moonshine's own
-controllers while they exist. Native Steam Controllers need it. Updates do not change
-existing Quadlets: copy the device lines from `quadlet/adularia.container` to use it.
+controllers while they exist. Native Steam Controllers need it.
+
+Moonshine's microphone port is not forwarded.
+
+## Existing servers
+
+Install new host files before updating servers from 0.1.0: run the
+[installer](../README.md#1-install-and-create-a-host) again, then `adularia update`.
+It keeps servers, data and settings. `adularia update --id NAME` in 0.1.0 does not check this.
+
+Servers created by 0.1.0 keep working, without native Steam Controllers. To add them on AMD
+or Intel graphics, save this as `~/.config/containers/systemd/NAME.container.d/devices.conf`:
+
+```ini
+[Container]
+# Clear the device list from the original Quadlet.
+AddDevice=
+Volume=/dev/adularia:/dev:ro
+Volume=/dev/dri:/dev/dri
+Volume=/dev/uinput:/dev/uinput
+Volume=/dev/uhid:/dev/uhid
+```
+
+Then run `systemctl --user daemon-reload` and `adularia restart --id NAME`. Remove the file
+to go back. Do not use it on NVIDIA servers.
 
 ## Ubuntu and AppArmor
 

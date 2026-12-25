@@ -1,6 +1,6 @@
 use crate::setup::{self, CONF};
 use adularia_common::run;
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{env, fs, io::Write, os::unix::fs::PermissionsExt, path::Path, process::Command};
@@ -119,6 +119,19 @@ fn check_cli(path: &Path) -> Result<bool> {
     Ok(true)
 }
 
+/// The first installed host file under `root` that is not this release's.
+fn outdated(root: &Path) -> Option<&'static str> {
+    FILES
+        .iter()
+        .find(|(name, data)| {
+            fs::read(root.join(name.trim_start_matches('/')))
+                .ok()
+                .as_deref()
+                != Some(*data)
+        })
+        .map(|(name, _)| *name)
+}
+
 // Invoked via sudo from the freshly verified bundle. The boot unit and
 // gateway use the same executable as the CLI. Leave all services running.
 pub fn replace_cli() -> Result<()> {
@@ -130,6 +143,14 @@ pub fn replace_cli() -> Result<()> {
         check_cli(Path::new(CLI))? && Path::new(BIN).is_file(),
         "install Adularia first"
     );
+    // Updates run this before they switch any server, so an older CLI also stops here.
+    if let Some(name) = outdated(Path::new("/")) {
+        bail!(
+            "this release changes the host setup ({name}). No server was updated. Run the installer, then update again:\n  \
+             curl -fsSL https://raw.githubusercontent.com/porkloin/adularia/main/install.sh | sh"
+        );
+    }
+    setup::ready()?;
     write(BIN, &fs::read("/proc/self/exe")?, 0o755)?;
     if Path::new("/sys/fs/selinux/enforce").exists() {
         run(Command::new("restorecon").arg(BIN))?;
@@ -231,6 +252,21 @@ mod tests {
         fs::remove_file(&path).unwrap();
         std::os::unix::fs::symlink(BIN, &path).unwrap();
         assert!(check_cli(&path).unwrap());
+    }
+
+    #[test]
+    fn updates_need_this_releases_host_files() {
+        let root = tempfile::tempdir().unwrap();
+        assert_eq!(outdated(root.path()), Some(FILES[0].0));
+        for (name, data) in FILES {
+            let path = root.path().join(name.trim_start_matches('/'));
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, data).unwrap();
+        }
+        assert_eq!(outdated(root.path()), None);
+        let (name, _) = FILES[FILES.len() - 1];
+        fs::write(root.path().join(name.trim_start_matches('/')), "old").unwrap();
+        assert_eq!(outdated(root.path()), Some(name));
     }
 
     #[test]

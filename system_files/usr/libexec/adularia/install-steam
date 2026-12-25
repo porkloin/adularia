@@ -19,4 +19,4 @@ mv "$tmp/usr/share/doc/steam" "$tmp/usr/lib/steam/doc"
 test -x "$tmp/usr/lib/steam/bin_steam.sh"
 test -s "$tmp/usr/lib/steam/bootstraplinux_ubuntu12_32.tar.xz"
 mv -T "$tmp/usr/lib/steam" steam
-echo 'Steam launcher installed. Launch Steam in Moonlight to finish setup.'
+echo 'Steam launcher installed.'

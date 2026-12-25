@@ -171,6 +171,16 @@ pub fn setup() -> Result<()> {
     Ok(())
 }
 
+/// Whether the boot setup has prepared what servers need from this release.
+pub fn ready() -> Result<()> {
+    crate::dev::check()?;
+    ensure!(
+        instances()? >= INSTANCES,
+        "{INOTIFY} is below {INSTANCES}. Run sudo adularia setup"
+    );
+    Ok(())
+}
+
 pub fn doctor() -> Result<()> {
     crate::apparmor::check()?;
     crate::gpu::doctor()?;
@@ -196,11 +206,7 @@ pub fn doctor() -> Result<()> {
             "container_manage_cgroup is off"
         );
     }
-    crate::dev::check()?;
-    ensure!(
-        instances()? >= INSTANCES,
-        "{INOTIFY} is below {INSTANCES}. Run sudo adularia setup"
-    );
+    ready()?;
     println!("Host account, devices and trust policy checked");
     Ok(())
 }

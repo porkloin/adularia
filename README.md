@@ -12,6 +12,9 @@ Run multiple container-isolated [Moonshine](https://github.com/hgaiser/moonshine
 - AMD RDNA 2+ or Intel Arc with Vulkan video encoding and working GPU drivers
   - NVIDIA RTX with 32-bit driver libraries and NVIDIA Container Toolkit 1.20.3+ (experimental, untested, [open an issue](https://github.com/porkloin/adularia/issues/new) if you try it)
 - [Moonlight](https://moonlight-stream.org/) 6.0+
+- Controllers: ordinary Moonlight gamepads work on every supported host. Two features depend on it:
+  - **Steam Input** (layouts, remapping) needs SELinux. Without it, as on Ubuntu, games do not see the controllers Steam creates.
+  - **Native Steam Controller** (Steam Deck through [Nightjar](https://github.com/RamazanKara/nightjar)) needs AMD or Intel graphics. On NVIDIA, choose another controller type in the client.
 - Optional for remote play and the web UI: a [Tailscale tailnet](https://tailscale.com/pricing) (free for personal use)
 
 ## Quick start
@@ -26,15 +29,12 @@ curl -fsSL https://raw.githubusercontent.com/porkloin/adularia/main/install.sh |
 # Create and start your first server.
 adularia add bigbrother
 
-# Install Steam.
-adularia application add steam
-
 # Optional: install other software in your home directory so it survives updates.
 adularia shell --id bigbrother
 ```
 
 > [!NOTE]
-> The first time you launch Steam on a new server, you may see a black screen for up to 30 seconds.
+> Steam installs on first launch. You may see a black screen for about 30 seconds while it downloads.
 
 ### 2. Pair a client and choose remote access settings
 
@@ -59,8 +59,9 @@ adularia pairing off --id bigbrother
 ### 3. Import existing game downloads from the host
 
 ```bash
-# Quit desktop Steam and import your games. In Steam, add /libraries/main under Settings → Storage.
-adularia mount "$HOME/.local/share/Steam/steamapps/common" && adularia restart --id bigbrother
+# Quit desktop Steam and end the stream. Steam detects installed games on restart.
+adularia mount "$HOME/.local/share/Steam/steamapps/common" --id bigbrother
+adularia restart --id bigbrother
 ```
 
 ### 4. Set up and secure a second streaming container
@@ -68,7 +69,6 @@ adularia mount "$HOME/.local/share/Steam/steamapps/common" && adularia restart -
 ```bash
 # Create a second server with a separate Steam login and library on the same GPU.
 adularia add littlebrother
-adularia application add steam --id littlebrother
 
 # Give the second server its own Tailscale node.
 adularia tailscale --id littlebrother
@@ -104,7 +104,8 @@ adularia delete --id arcade
 # Show the CLI version and the selected and running image digests.
 adularia version
 
-# Update the CLI and all servers.
+# Update the CLI and all servers. If a release changes the host setup, this stops before
+# touching any server. Run the installer from step 1 again, then repeat it.
 adularia update
 
 # Try Moonshine development builds on the first server. Use latest to switch back.

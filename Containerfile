@@ -135,7 +135,6 @@ COPY --from=checked /build/target/x86_64-unknown-linux-musl/release/adularia /us
 COPY --from=checked /adularia.tar.gz /usr/share/adularia.tar.gz
 # AppArmor attaches to the init executable path. A symlink resolves to the CLI path.
 RUN ! rpm -q steam && \
-    ln -s /home/gamer/.local/share/adularia/steam/bin_steam.sh /usr/bin/steam && \
     chmod 0600 /usr/share/adularia.tar.gz && mkdir -p /usr/libexec/adularia && \
     ln /usr/bin/adularia /usr/libexec/adularia/init && \
     ln -s adularia /usr/bin/adularia-session && ln -s adularia /usr/bin/adularia-pair && \

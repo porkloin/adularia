@@ -1,0 +1,7 @@
+#!/usr/bin/bash
+set -eu
+launcher="$HOME/.local/share/adularia/steam/bin_steam.sh"
+if [[ ! -x "$launcher" ]]; then
+    /usr/libexec/adularia/install-steam
+fi
+exec "$launcher" "$@"

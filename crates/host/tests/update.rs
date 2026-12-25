@@ -127,7 +127,14 @@ exit 0"#,
     assert!(!home.join("alice.service").exists());
     assert_eq!(calls().matches("podman container inspect").count(), 3);
     fs::remove_file(home.join("mismatch")).unwrap();
-    ok(run(&["update-container", "--id=alice"]));
+    let unit = units.join("alice.container");
+    let base = fs::read_to_string(&unit).unwrap() + "AddDevice=/dev/dri\n";
+    fs::write(&unit, &base).unwrap();
+    let notice = |r: Output| {
+        assert!(r.status.success());
+        String::from_utf8_lossy(&r.stdout).contains("alice: native Steam Controllers need")
+    };
+    assert!(notice(run(&["update-container", "--id=alice"])));
     assert!(calls().contains("stop alice-pod.service alice-gateway-pod.service"));
     assert!(calls().contains("try-restart alice-web.service"));
     assert!(!calls().contains("bob") && !calls().contains("sudo"));
@@ -136,6 +143,14 @@ exit 0"#,
         assert!(fs::read_to_string(pin(name)).unwrap().contains(DIGEST));
     }
     fs::write(home.join("current"), "").unwrap();
+    let devices = units.join("alice.container.d/devices.conf");
+    fs::write(
+        &devices,
+        "[Container]\nAddDevice=\nVolume=/dev/adularia:/dev:ro\n",
+    )
+    .unwrap();
+    assert!(!notice(run(&["update-container", "alice"])));
+    assert!(devices.is_file() && fs::read_to_string(&unit).unwrap() == base);
     ok(run(&["update-container"]));
     assert!(!calls().contains("restart") && !calls().contains("sudo"));
     assert!(pin("bob").is_file());

@@ -116,7 +116,13 @@ jobs:
             test -x /usr/lib/systemd/systemd-socket-proxyd
             test -x /usr/bin/systemd-socket-activate
             rpm -q --quiet mesa-vulkan-drivers.i686 mesa-vulkan-drivers.x86_64
-            test ! -e /usr/bin/steam
+            test -x /usr/bin/steam
+            test ! -e /home/gamer/.local/share/adularia/steam/bin_steam.sh
+            export HOME=$(mktemp -d)
+            launcher="$HOME/.local/share/adularia/steam/bin_steam.sh"
+            mkdir -p "$(dirname "$launcher")"
+            ln -s /usr/bin/printf "$launcher"
+            test "$(/usr/bin/steam "%s:%s" -steamos3 "two words")" = "-steamos3:two words"
             test ! -e /usr/lib/steam/bin_steam.sh
             rpm -qa --qf "%{NEVRA}\t%{SOURCERPM}\t%{LICENSE}\n"
           ' > packages.tsv

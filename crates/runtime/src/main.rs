@@ -1,4 +1,5 @@
 mod init;
+mod library;
 mod session;
 use adularia_common::arguments;
 use anyhow::{Result, bail, ensure};
@@ -20,6 +21,7 @@ fn main() -> Result<std::process::ExitCode> {
     ]);
     match cmd.as_str() {
         "init" if args.is_empty() => init::start()?,
+        "register-library" if args.is_empty() => library::register()?,
         "session" => return session::start(&args),
         "pair" => pair(&args)?,
         "bundle" if args.is_empty() => {
