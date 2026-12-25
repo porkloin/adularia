@@ -12,6 +12,9 @@ Run multiple container-isolated [Moonshine](https://github.com/hgaiser/moonshine
 - AMD RDNA 2+ or Intel Arc with Vulkan video encoding and working GPU drivers
   - NVIDIA RTX with 32-bit driver libraries and NVIDIA Container Toolkit 1.20.3+ (experimental, untested, [open an issue](https://github.com/porkloin/adularia/issues/new) if you try it)
 - [Moonlight](https://moonlight-stream.org/) 6.0+
+- Controllers: ordinary Moonlight gamepads work on every supported host. Two features depend on it:
+  - **Steam Input** (layouts, remapping) needs SELinux. Without it, as on Ubuntu, games do not see the controllers Steam creates.
+  - **Native Steam Controller** (Steam Deck through [Nightjar](https://github.com/RamazanKara/nightjar)) needs AMD or Intel graphics. On NVIDIA, choose another controller type in the client.
 - Optional for remote play and the web UI: a [Tailscale tailnet](https://tailscale.com/pricing) (free for personal use)
 
 ## Quick start
@@ -101,7 +104,8 @@ adularia delete --id arcade
 # Show the CLI version and the selected and running image digests.
 adularia version
 
-# Update the CLI and all servers.
+# Update the CLI and all servers. If a release changes the host setup, this stops before
+# touching any server. Run the installer from step 1 again, then repeat it.
 adularia update
 
 # Try Moonshine development builds on the first server. Use latest to switch back.

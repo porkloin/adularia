@@ -1,0 +1,18 @@
+# Started by 70-adularia.rules for each hidraw node of a virtual pad: show Moonshine's pads to the containers, for as
+# long as the pad exists. adularia-host install overrides the commands with a drop-in in /etc/systemd/system.
+[Unit]
+Description=adularia hidraw pad %i
+BindsTo=dev-%i.device
+After=dev-%i.device
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/adularia/adularia-host-setup hidraw add %i
+ExecStop=/usr/libexec/adularia/adularia-host-setup hidraw remove %i
+TimeoutStartSec=10
+CapabilityBoundingSet=CAP_MKNOD CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_CHOWN CAP_FOWNER
+PrivateNetwork=yes
+ProtectHome=yes
+ProtectSystem=strict

@@ -6,3 +6,8 @@ KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", OWNER="adula
 KERNEL=="uhid", OWNER="adularia", MODE="0600", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
 SUBSYSTEM=="hidraw", KERNELS=="uhid", OWNER="adularia", MODE="0600", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
 SUBSYSTEMS=="input", ATTRS{name}=="Moonshine *", OWNER="adularia", MODE="0600", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
+# Controllers that Steam Input makes through uinput. Nothing here says which server made them, so never grant access by
+# name: adularia-pad@ finds the server and labels the node for it alone.
+ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*|js*", DEVPATH=="/devices/virtual/input/*", ENV{ID_INPUT_JOYSTICK}=="1", TAG+="systemd", ENV{SYSTEMD_WANTS}+="adularia-pad@%k.service"
+# The containers have a /dev of their own, /dev/adularia. adularia-hidraw@ puts the hidraw nodes of Moonshine's pads in it.
+ACTION=="add", SUBSYSTEM=="hidraw", KERNELS=="uhid", TAG+="systemd", ENV{SYSTEMD_WANTS}+="adularia-hidraw@%k.service"

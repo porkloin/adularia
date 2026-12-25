@@ -10,6 +10,39 @@ lingering for boot startup and configures Podman to require signed Adularia imag
 It creates a non-login `adularia` account for virtual input devices and installs
 boot and udev rules. On SELinux hosts it also installs a policy module and enables
 `container_manage_cgroup` system-wide.
+At boot it raises `fs.inotify.max_user_instances` to 1024 if it is lower.
+
+Steam Input makes its own controllers on the host. On SELinux hosts, a small root
+service labels each one so only the server that made it can open it. Elsewhere the
+servers cannot be kept apart, so games do not get Steam Input's controllers.
+
+Servers use `/dev/adularia` as their `/dev`. The host setup creates it at boot with a few
+basic devices, and a second service adds the `hidraw` nodes of Moonshine's own
+controllers while they exist. Native Steam Controllers need it.
+
+Moonshine's microphone port is not forwarded.
+
+## Existing servers
+
+Install new host files before updating servers from 0.1.0: run the
+[installer](../README.md#1-install-and-create-a-host) again, then `adularia update`.
+It keeps servers, data and settings. `adularia update --id NAME` in 0.1.0 does not check this.
+
+Servers created by 0.1.0 keep working, without native Steam Controllers. To add them on AMD
+or Intel graphics, save this as `~/.config/containers/systemd/NAME.container.d/devices.conf`:
+
+```ini
+[Container]
+# Clear the device list from the original Quadlet.
+AddDevice=
+Volume=/dev/adularia:/dev:ro
+Volume=/dev/dri:/dev/dri
+Volume=/dev/uinput:/dev/uinput
+Volume=/dev/uhid:/dev/uhid
+```
+
+Then run `systemctl --user daemon-reload` and `adularia restart --id NAME`. Remove the file
+to go back. Do not use it on NVIDIA servers.
 
 ## Ubuntu and AppArmor
 
@@ -33,9 +66,12 @@ With AMD or Intel graphics present, server creation defaults to Mesa. To choose
 NVIDIA for a new server, run `ADULARIA_GPU=nvidia adularia add bigbrother`.
 Use `ADULARIA_GPU=mesa` to skip NVIDIA detection.
 
-For manually maintained Quadlets, replace `AddDevice=/dev/dri` with
-`AddDevice=nvidia.com/gpu=all` in each gaming Quadlet. Keep SELinux confinement
-enabled. Run `sudo adularia doctor` to check the host driver and CDI registration.
+For manually maintained Quadlets, replace the `/dev/adularia`, `/dev/dri`, `/dev/uinput`
+and `/dev/uhid` volumes in each gaming Quadlet with `AddDevice=nvidia.com/gpu=all`,
+`AddDevice=/dev/uinput` and `AddDevice=/dev/uhid`. These servers do not get native
+Steam Controller support yet: choose another controller type in the client.
+Keep SELinux confinement enabled. Run `sudo adularia doctor` to check the host driver
+and CDI registration.
 
 ## Maintenance
 

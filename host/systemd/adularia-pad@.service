@@ -1,0 +1,16 @@
+# Started by 70-adularia.rules for each controller that Steam Input makes: give it to the server that made it.
+# adularia-host install overrides ExecStart with a drop-in in /etc/systemd/system.
+[Unit]
+Description=adularia virtual controller %i
+ConditionSecurity=selinux
+# Controllers can reconnect often.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/adularia/adularia-host-setup pad %i
+TimeoutStartSec=10
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_CHOWN CAP_FOWNER
+PrivateNetwork=yes
+ProtectHome=yes
+ProtectSystem=strict

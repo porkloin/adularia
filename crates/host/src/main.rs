@@ -1,11 +1,13 @@
 mod apparmor;
 mod cap;
+mod dev;
 mod gateway;
 mod gpu;
 mod info;
 mod install;
 mod instance;
 mod manifests;
+mod pad;
 mod servers;
 mod setup;
 mod update;
@@ -46,6 +48,15 @@ fn main() -> Result<()> {
         && op == "gateway"
     {
         return gateway::connect(name.to_str().context("invalid instance")?);
+    }
+    // The boot unit runs this executable without arguments. adularia-pad@ and adularia-hidraw@ name a device.
+    let argv: Vec<_> = env::args_os().skip(1).collect();
+    let argv: Vec<_> = argv.iter().filter_map(|arg| arg.to_str()).collect();
+    match argv[..] {
+        ["pad", node] => return pad::assign(node),
+        ["hidraw", "add", node] => return dev::add(node),
+        ["hidraw", "remove", node] => return dev::remove(node),
+        _ => {}
     }
     let (cmd, args) = arguments(&[("install.sh", "install"), ("adularia-host-setup", "setup")]);
     if matches!(cmd.as_str(), "help" | "--help" | "-h" | "") {

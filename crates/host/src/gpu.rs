@@ -65,14 +65,20 @@ pub fn configure(data: Vec<u8>) -> Result<Vec<u8>> {
     }
     check_cdi()?;
     let unit = String::from_utf8(data)?;
-    ensure!(
-        unit.matches("\nAddDevice=/dev/dri\n").count() == 1,
-        "expected one /dev/dri device in the bundled game Quadlet"
-    );
+    let (before, after) = unit
+        .split_once("\n# GPU, plus virtual input.")
+        .and_then(|(before, rest)| {
+            Some((before, rest.split_once("\nVolume=/dev/uhid:/dev/uhid\n")?.1))
+        })
+        .context("missing devices in the bundled game Quadlet")?;
     println!("Experimental NVIDIA support: requesting {DEVICE} via Podman CDI");
-    Ok(unit
-        .replace("\nAddDevice=/dev/dri\n", &format!("\nAddDevice={DEVICE}\n"))
-        .into_bytes())
+    // CDI adds its devices to the container's own /dev, so these servers cannot use the host's folder.
+    println!("Native Steam Controller support is not available with NVIDIA yet");
+    Ok(format!(
+        "{before}\n# GPU, plus virtual input. /dev/input is a folder because Moonshine creates gamepads at runtime.\n\
+         AddDevice={DEVICE}\nAddDevice=/dev/uinput\nAddDevice=/dev/uhid\n{after}"
+    )
+    .into_bytes())
 }
 
 pub fn doctor() -> Result<()> {

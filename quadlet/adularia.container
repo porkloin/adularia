@@ -35,10 +35,13 @@ Volume=%h/games/state:/home/gamer/.local/state/adularia:Z
 # A stable per-install machine ID (created once by ExecStartPre below), since the image's is empty and the root is read-only.
 Volume=%h/games/machine-id:/etc/machine-id:ro,Z
 
-# GPU, plus virtual input. /dev/input is bound as a directory because Moonshine creates gamepads at runtime.
-AddDevice=/dev/dri
-AddDevice=/dev/uinput
-AddDevice=/dev/uhid
+# GPU, plus virtual input. Moonshine creates gamepads at runtime, so /dev/input and /dev itself are folders of the host.
+# /dev/adularia comes from the host setup. It has only the basic devices and the hidraw nodes of Moonshine's gamepads.
+# Podman can't add devices to a /dev that is a volume, so the devices are volumes too.
+Volume=/dev/adularia:/dev:ro
+Volume=/dev/dri:/dev/dri
+Volume=/dev/uinput:/dev/uinput
+Volume=/dev/uhid:/dev/uhid
 Volume=/dev/input:/dev/input
 
 # No cap on processes: whatever a session runs (a game, a benchmark, a compiler) gets the machine, as on a desktop.

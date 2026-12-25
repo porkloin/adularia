@@ -4,8 +4,8 @@
 ARG FEDORA_VERSION=44
 ARG MOONSHINE_CHANNEL=release
 FROM registry.fedoraproject.org/fedora:${FEDORA_VERSION} AS moonshine-release
-ARG MOONSHINE_VERSION=0.22.0
-ARG MOONSHINE_SHA256=5f422c9aefaf738344fee889da6d9cab4adafd70fed356d71c8f3a4e7f416d34
+ARG MOONSHINE_VERSION=0.23.0
+ARG MOONSHINE_SHA256=bf9dbe46cd18a808cc5e5925e9cb2bbeef4ecd1cce824d70b2dc1f612415d5c5
 RUN curl -fsSL -o /moonshine.rpm \
         "https://github.com/hgaiser/moonshine/releases/download/v${MOONSHINE_VERSION}/moonshine-${MOONSHINE_VERSION}-1.x86_64.rpm" && \
     echo "${MOONSHINE_SHA256}  /moonshine.rpm" | sha256sum -c -
@@ -20,7 +20,7 @@ RUN --mount=type=cache,dst=/var/cache/libdnf5 \
     dnf5 -y --setopt=install_weak_deps=False install \
         git cargo rust clang clang-devel gcc gcc-c++ cmake pkgconf jq patchelf \
         libcxx-devel libcxxabi-devel libdrm-devel libevdev-devel mesa-libgbm-devel opus-devel \
-        wayland-devel libxkbcommon-devel && \
+        wayland-devel libxkbcommon-devel pipewire-devel && \
     curl -fsSL -o /tmp/nfpm.tar.gz \
         "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz" && \
     echo "${NFPM_SHA256}  /tmp/nfpm.tar.gz" | sha256sum -c - && \
