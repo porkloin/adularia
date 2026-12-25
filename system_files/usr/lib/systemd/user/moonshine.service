@@ -5,6 +5,8 @@ Description=Streaming server using the NVIDIA GameStream / Moonlight protocol
 After=pipewire.socket pipewire-pulse.socket
 
 [Service]
+# Register imports as gamer before Steam can open its library files.
+ExecStartPre=-/usr/bin/adularia register-library
 ExecStart=/usr/bin/start-moonshine.sh %h/.config/moonshine/config.toml
 Environment=MOONSHINE_LOG=moonshine=info
 Restart=always

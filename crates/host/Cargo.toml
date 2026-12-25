@@ -6,6 +6,7 @@ publish = false
 license = "BSD-2-Clause"
 
 [dependencies]
+keyvalues-parser = "0.2.4"
 anyhow.workspace = true
 adularia-common.workspace = true
 nix.workspace = true

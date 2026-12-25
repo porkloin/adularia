@@ -147,7 +147,7 @@ pub fn dispatch(cmd: &str, args: Vec<OsString>, requested: Option<&str>) -> Resu
     )?;
     run(Command::new("systemctl").args(["--user", "daemon-reload"]))?;
     println!(
-        "Run adularia restart --id {name} between streams. In Steam → Settings → Storage add /libraries/main, then select Install there to verify existing files."
+        "Run adularia restart --id {name} between streams. Steam registers imported games automatically. For missing titles, select Install on Imported games."
     );
     Ok(())
 }
@@ -186,6 +186,7 @@ fn seed(src: &Path, library: &Path, copy: bool) -> Result<()> {
         .args(["-R", "--no-dereference", mode, "--"])
         .arg(src).arg(apps.join("common")))
         .context("game import failed. Reflinks require the same supported filesystem. Use --copy to allow a full copy")?;
+    crate::manifests::import(src, &apps)?;
     // Apply permissions to the new tree only. Never grant access to host Steam.
     run(Command::new("chmod")
         .args(["-R", "u+rwX", "--"])
@@ -262,7 +263,7 @@ mod tests {
     }
 
     #[test]
-    fn only_game_files_are_seeded() {
+    fn skip_malformed_manifests_and_keep_game_files_private() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("Steam Games");
         let src = root.join("steamapps/common");
