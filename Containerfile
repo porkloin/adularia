@@ -4,8 +4,8 @@
 ARG FEDORA_VERSION=44
 ARG MOONSHINE_CHANNEL=release
 FROM registry.fedoraproject.org/fedora:${FEDORA_VERSION} AS moonshine-release
-ARG MOONSHINE_VERSION=0.22.0
-ARG MOONSHINE_SHA256=5f422c9aefaf738344fee889da6d9cab4adafd70fed356d71c8f3a4e7f416d34
+ARG MOONSHINE_VERSION=0.23.0
+ARG MOONSHINE_SHA256=bf9dbe46cd18a808cc5e5925e9cb2bbeef4ecd1cce824d70b2dc1f612415d5c5
 RUN curl -fsSL -o /moonshine.rpm \
         "https://github.com/hgaiser/moonshine/releases/download/v${MOONSHINE_VERSION}/moonshine-${MOONSHINE_VERSION}-1.x86_64.rpm" && \
     echo "${MOONSHINE_SHA256}  /moonshine.rpm" | sha256sum -c -

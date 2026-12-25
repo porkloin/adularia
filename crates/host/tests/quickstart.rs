@@ -154,7 +154,9 @@ echo nvidia.com/gpu=all"#,
     let generated = fs::read_to_string(units.join("demo.container")).unwrap();
     assert!(
         generated.contains("AddDevice=nvidia.com/gpu=all")
-            && !generated.contains("AddDevice=/dev/dri")
+            && generated.contains("\nAddDevice=/dev/uinput\nAddDevice=/dev/uhid\n")
+            && !generated.contains("/dev/dri")
+            && !generated.contains("/dev/adularia")
     );
     assert!(generated.contains("ReadOnly=true") && generated.contains("Pod=demo.pod"));
 }

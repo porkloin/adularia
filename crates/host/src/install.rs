@@ -25,6 +25,22 @@ const FILES: &[(&str, &[u8])] = &[
         include_bytes!("../../../host/systemd/local.conf"),
     ),
     (
+        "/etc/systemd/system/adularia-pad@.service",
+        include_bytes!("../../../host/systemd/adularia-pad@.service"),
+    ),
+    (
+        "/etc/systemd/system/adularia-pad@.service.d/adularia.conf",
+        include_bytes!("../../../host/systemd/pad-local.conf"),
+    ),
+    (
+        "/etc/systemd/system/adularia-hidraw@.service",
+        include_bytes!("../../../host/systemd/adularia-hidraw@.service"),
+    ),
+    (
+        "/etc/systemd/system/adularia-hidraw@.service.d/adularia.conf",
+        include_bytes!("../../../host/systemd/hidraw-local.conf"),
+    ),
+    (
         "/etc/modules-load.d/adularia.conf",
         include_bytes!("../../../host/modules-load.d/adularia.conf"),
     ),

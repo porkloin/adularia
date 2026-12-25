@@ -9,7 +9,7 @@ license = "BSD-2-Clause"
 anyhow.workspace = true
 adularia-common.workspace = true
 nix.workspace = true
-rustix = { version = "1", features = ["fs"] }
+rustix = { version = "1", features = ["fs", "process"] }
 tempfile.workspace = true
 serde_json.workspace = true
 sha2 = "0.10"

@@ -12,6 +12,14 @@ pub const CONF: &str = "/etc/adularia/host.conf";
 pub const SYSUSERS: &str = "/run/sysusers.d/adularia.conf";
 pub const STAMP: &str = "/var/lib/adularia/selinux.sha256";
 const DEVICES: [&str; 2] = ["uinput", "uhid"];
+/// Every rootless container of the Quadlet owner counts against one limit, 128 by default. Beyond it Moonshine cannot
+/// watch for gamepads, and its sessions start without any.
+const INOTIFY: &str = "/proc/sys/fs/inotify/max_user_instances";
+const INSTANCES: u32 = 1024;
+
+fn instances() -> Result<u32> {
+    Ok(fs::read_to_string(INOTIFY)?.trim().parse()?)
+}
 
 fn parse(text: &str) -> Result<&str> {
     let mut names = text
@@ -144,6 +152,10 @@ pub fn setup() -> Result<()> {
         "/sys/devices/virtual/misc/uhid",
     ]))?;
     run(Command::new("udevadm").arg("settle"))?;
+    crate::dev::prepare()?;
+    if instances()? < INSTANCES {
+        fs::write(INOTIFY, INSTANCES.to_string()).with_context(|| format!("raising {INOTIFY}"))?;
+    }
     if Path::new("/sys/fs/selinux/enforce").exists() {
         run(Command::new("setsebool").args(["container_manage_cgroup", "on"]))?;
         let path = std::env::var_os("ADULARIA_HOST_DIR")
@@ -184,6 +196,11 @@ pub fn doctor() -> Result<()> {
             "container_manage_cgroup is off"
         );
     }
+    crate::dev::check()?;
+    ensure!(
+        instances()? >= INSTANCES,
+        "{INOTIFY} is below {INSTANCES}. Run sudo adularia setup"
+    );
     println!("Host account, devices and trust policy checked");
     Ok(())
 }
