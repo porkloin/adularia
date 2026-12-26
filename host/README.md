@@ -20,6 +20,17 @@ Servers use `/dev/adularia` as their `/dev`. The host setup creates it at boot w
 basic devices, and a second service adds the `hidraw` nodes of Moonshine's own
 controllers while they exist. Native Steam Controllers need it.
 
+## Hosts with a desktop
+
+The host's own keyboards, mice and controllers stay out of the servers. What the servers
+create stays off the desktop: udev puts it on a separate seat, `seat-adularia`, and silences
+the virtual keyboards and mice that Steam makes there. While a server runs, udev asks
+a root service, `adularia-origin`, who made each virtual input device. Desktop Steam keeps working.
+
+A program in a server can still press keys in the few milliseconds before udev silences a new
+keyboard. Only the kernel sees those: a logged-in text console, Ctrl+Alt+Del on one, and SysRq.
+Do not leave a text console logged in.
+
 Moonshine's microphone port is not forwarded.
 
 ## Existing servers

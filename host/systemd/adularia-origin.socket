@@ -1,0 +1,10 @@
+# udev asks here whether this host or a server made a virtual input device.
+[Unit]
+Description=adularia virtual input device origin
+
+[Socket]
+ListenStream=/run/adularia/origin.sock
+SocketMode=0600
+Accept=yes
+# Games decide how many devices they make. Never stop answering.
+TriggerLimitIntervalSec=0

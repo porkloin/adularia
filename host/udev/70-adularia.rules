@@ -2,12 +2,43 @@
 # Mirrors Moonshine's 60-moonshine.rules, but by owner instead of group: the host's input group can't be mapped into a
 # rootless container. SECLABEL lets the SELinux-confined container use exactly these nodes; hosts without SELinux
 # ignore it.
-KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", OWNER="adularia", MODE="0600", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
+# A desktop user can have access to uinput through an ACL, for the desktop's own Steam Input. 0600 would mask that.
+KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", OWNER="adularia", GROUP="root", MODE="0660", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
 KERNEL=="uhid", OWNER="adularia", MODE="0600", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
-SUBSYSTEM=="hidraw", KERNELS=="uhid", OWNER="adularia", MODE="0600", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
-SUBSYSTEMS=="input", ATTRS{name}=="Moonshine *", OWNER="adularia", MODE="0600", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
-# Controllers that Steam Input makes through uinput. Nothing here says which server made them, so never grant access by
-# name: adularia-pad@ finds the server and labels the node for it alone.
-ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*|js*", DEVPATH=="/devices/virtual/input/*", ENV{ID_INPUT_JOYSTICK}=="1", TAG+="systemd", ENV{SYSTEMD_WANTS}+="adularia-pad@%k.service"
+
+ACTION=="remove", GOTO="adularia_end"
+
+# The host may be a desktop too. Everything the servers make goes to a seat that nobody uses: compositors only take the
+# devices of their own seat, and logind only gives a user the devices of theirs. This must come before 73-seat-late.
+
+# Moonshine's pads. Bluetooth keyboards and controllers can be uhid devices as well: leave those to the host.
+SUBSYSTEM=="input|hidraw", DEVPATH=="/devices/virtual/misc/uhid/*", ATTRS{uevent}=="*HID_PHYS=moonshine/*", ENV{ID_SEAT}="seat-adularia", OWNER="adularia", MODE="0600", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
 # The containers have a /dev of their own, /dev/adularia. adularia-hidraw@ puts the hidraw nodes of Moonshine's pads in it.
-ACTION=="add", SUBSYSTEM=="hidraw", KERNELS=="uhid", TAG+="systemd", ENV{SYSTEMD_WANTS}+="adularia-hidraw@%k.service"
+ACTION=="add", SUBSYSTEM=="hidraw", ENV{ID_SEAT}=="seat-adularia", TAG+="systemd", ENV{SYSTEMD_WANTS}+="adularia-hidraw@%k.service"
+
+# uinput devices: Steam Input makes controllers, keyboards and mice, in the servers and on the desktop. Nothing here says
+# who made one, so ask, once. No answer means a server's.
+SUBSYSTEM!="input", GOTO="adularia_end"
+DEVPATH!="/devices/virtual/input/*", GOTO="adularia_end"
+KERNEL!="input*", GOTO="adularia_nodes"
+IMPORT{db}="ADULARIA_ORIGIN"
+ENV{ADULARIA_ORIGIN}!="", GOTO="adularia_origin"
+TEST=="/usr/libexec/adularia/adularia-host-setup", ENV{ADULARIA_ORIGIN}="server"
+TEST=="/usr/libexec/adularia/adularia-host-setup", PROGRAM=="/usr/libexec/adularia/adularia-host-setup origin %k", ENV{ADULARIA_ORIGIN}="%c"
+TEST=="/usr/local/libexec/adularia/adularia-host-setup", ENV{ADULARIA_ORIGIN}="server"
+TEST=="/usr/local/libexec/adularia/adularia-host-setup", PROGRAM=="/usr/local/libexec/adularia/adularia-host-setup origin %k", ENV{ADULARIA_ORIGIN}="%c"
+LABEL="adularia_origin"
+ENV{ADULARIA_ORIGIN}!="server", GOTO="adularia_end"
+ENV{ID_SEAT}="seat-adularia"
+# The text console and the power button handling ignore seats. No server reads the keyboards and mice it makes, so
+# silence every device that is more than a controller.
+ENV{ID_INPUT_JOYSTICK}=="1", ENV{ID_INPUT_KEY}!="1", ENV{ID_INPUT_MOUSE}!="1", GOTO="adularia_end"
+ATTR{inhibited}="1"
+GOTO="adularia_end"
+
+# Controllers that Steam Input makes: adularia-pad@ finds the server and labels the node for it alone.
+LABEL="adularia_nodes"
+IMPORT{parent}="ADULARIA_ORIGIN"
+ACTION=="add", KERNEL=="event*|js*", ENV{ADULARIA_ORIGIN}=="server", ENV{ID_INPUT_JOYSTICK}=="1", TAG+="systemd", ENV{SYSTEMD_WANTS}+="adularia-pad@%k.service"
+
+LABEL="adularia_end"

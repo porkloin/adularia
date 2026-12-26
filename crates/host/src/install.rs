@@ -41,6 +41,18 @@ const FILES: &[(&str, &[u8])] = &[
         include_bytes!("../../../host/systemd/hidraw-local.conf"),
     ),
     (
+        "/etc/systemd/system/adularia-origin.socket",
+        include_bytes!("../../../host/systemd/adularia-origin.socket"),
+    ),
+    (
+        "/etc/systemd/system/adularia-origin@.service",
+        include_bytes!("../../../host/systemd/adularia-origin@.service"),
+    ),
+    (
+        "/etc/systemd/system/adularia-origin@.service.d/adularia.conf",
+        include_bytes!("../../../host/systemd/origin-local.conf"),
+    ),
+    (
         "/etc/modules-load.d/adularia.conf",
         include_bytes!("../../../host/modules-load.d/adularia.conf"),
     ),
@@ -217,6 +229,7 @@ pub fn uninstall() -> Result<()> {
     }
     crate::apparmor::uninstall()?;
     run(Command::new("systemctl").args(["disable", "--now", UNIT]))?;
+    run(Command::new("systemctl").args(["stop", "adularia-origin.socket"]))?;
     if Path::new("/sys/fs/selinux/enforce").exists() && Path::new(setup::STAMP).exists() {
         run(Command::new("semodule").args(["-r", "adularia"]))?;
     }

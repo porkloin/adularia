@@ -142,6 +142,8 @@ pub fn setup() -> Result<()> {
     write(SYSUSERS, spec.as_bytes(), 0o644)?;
     run(Command::new("systemd-sysusers").arg(SYSUSERS))?;
     identity(&owner, true)?;
+    // udev skips rules that name an account it does not know, and the first install loads them before this one exists.
+    run(Command::new("udevadm").args(["control", "--reload"]))?;
     for dev in DEVICES {
         run(Command::new("modprobe").arg(dev))?;
     }
@@ -175,6 +177,10 @@ pub fn setup() -> Result<()> {
 pub fn ready() -> Result<()> {
     crate::dev::check()?;
     ensure!(
+        Path::new(crate::origin::SOCKET).exists(),
+        "adularia-origin.socket is not running. Run sudo systemctl restart adularia-host-setup"
+    );
+    ensure!(
         instances()? >= INSTANCES,
         "{INOTIFY} is below {INSTANCES}. Run sudo adularia setup"
     );
@@ -192,7 +198,10 @@ pub fn doctor() -> Result<()> {
         let path = format!("/dev/{dev}");
         let meta = fs::symlink_metadata(&path).with_context(|| path.clone())?;
         ensure!(
-            meta.file_type().is_char_device() && meta.uid() == uid && meta.mode() & 0o777 == 0o600,
+            meta.file_type().is_char_device()
+                && meta.uid() == uid
+                && meta.gid() == 0
+                && meta.mode() & 0o607 == 0o600,
             "check owner and mode of {path}"
         );
     }
