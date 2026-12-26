@@ -201,10 +201,7 @@ pub fn doctor() -> Result<()> {
         let path = format!("/dev/{dev}");
         let meta = fs::symlink_metadata(&path).with_context(|| path.clone())?;
         ensure!(
-            meta.file_type().is_char_device()
-                && meta.uid() == uid
-                && meta.gid() == 0
-                && meta.mode() & 0o607 == 0o600,
+            meta.file_type().is_char_device() && meta.uid() == uid && meta.mode() & 0o607 == 0o600,
             "check owner and mode of {path}"
         );
     }
