@@ -26,6 +26,7 @@ The host's own keyboards, mice and controllers stay out of the servers. What the
 create stays off the desktop: udev puts it on a separate seat, `seat-adularia`, and silences
 the virtual keyboards and mice that Steam makes there. While a server runs, udev asks
 a root service, `adularia-origin`, who made each virtual input device. Desktop Steam keeps working.
+Bluetooth keyboards and controllers share `/dev/uhid` with the servers, so the host's Bluetooth service keeps its access to it.
 
 A program in a server can still press keys in the few milliseconds before udev silences a new
 keyboard. Only the kernel sees those: a logged-in text console, Ctrl+Alt+Del on one, and SysRq.

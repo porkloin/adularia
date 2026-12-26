@@ -2,10 +2,11 @@
 # Mirrors Moonshine's 60-moonshine.rules, but by owner instead of group: the host's input group can't be mapped into a
 # rootless container. SECLABEL lets the SELinux-confined container use exactly these nodes; hosts without SELinux
 # ignore it.
-# Other rules can give a group or the desktop user access, for desktop Steam or another streaming server. 0600 would take
-# that away.
-KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", OWNER="adularia", MODE="0660", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
-KERNEL=="uhid", OWNER="adularia", MODE="0660", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
+# The host uses these too, so 0600 would be too strict. Other rules can give the desktop user access, for desktop Steam or
+# another streaming server. The Bluetooth service makes keyboards with uhid and media buttons with uinput. It runs as root
+# without the right to bypass permissions, so it needs the group to be root.
+KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", OWNER="adularia", GROUP="root", MODE="0660", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
+KERNEL=="uhid", OWNER="adularia", GROUP="root", MODE="0660", SECLABEL{selinux}="system_u:object_r:container_file_t:s0"
 
 ACTION=="remove", GOTO="adularia_end"
 

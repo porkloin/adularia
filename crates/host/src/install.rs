@@ -267,8 +267,13 @@ pub fn uninstall() -> Result<()> {
     }
     fs::remove_file(BIN)?;
     reload()?;
+    // Host services such as Bluetooth use these devices. udev resets the label and group, but not the owner.
+    setup::trigger()?;
+    for dev in setup::DEVICES {
+        std::os::unix::fs::chown(format!("/dev/{dev}"), Some(0), None)?;
+    }
     println!(
-        "Removed boot integration. Reboot to reset device ownership. Retained account, host.conf, trust, lingering, Quadlets and data."
+        "Removed boot integration. Reboot to finish. Retained account, host.conf, trust, lingering, Quadlets and data."
     );
     Ok(())
 }

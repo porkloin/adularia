@@ -11,7 +11,7 @@ use std::{
 pub const CONF: &str = "/etc/adularia/host.conf";
 pub const SYSUSERS: &str = "/run/sysusers.d/adularia.conf";
 pub const STAMP: &str = "/var/lib/adularia/selinux.sha256";
-const DEVICES: [&str; 2] = ["uinput", "uhid"];
+pub const DEVICES: [&str; 2] = ["uinput", "uhid"];
 /// Every rootless container of the Quadlet owner counts against one limit, 128 by default. Beyond it Moonshine cannot
 /// watch for gamepads, and its sessions start without any.
 const INOTIFY: &str = "/proc/sys/fs/inotify/max_user_instances";
@@ -143,6 +143,17 @@ pub fn module(cil: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Apply the udev rules to the virtual input devices.
+pub fn trigger() -> Result<()> {
+    run(Command::new("udevadm").args([
+        "trigger",
+        "--action=add",
+        "/sys/devices/virtual/misc/uinput",
+        "/sys/devices/virtual/misc/uhid",
+    ]))?;
+    run(Command::new("udevadm").arg("settle"))
+}
+
 pub fn setup() -> Result<()> {
     let owner = configured()?;
     let (uid, gid) = identity(&owner, false)?;
@@ -160,13 +171,7 @@ pub fn setup() -> Result<()> {
     for dev in DEVICES {
         run(Command::new("modprobe").arg(dev))?;
     }
-    run(Command::new("udevadm").args([
-        "trigger",
-        "--action=add",
-        "/sys/devices/virtual/misc/uinput",
-        "/sys/devices/virtual/misc/uhid",
-    ]))?;
-    run(Command::new("udevadm").arg("settle"))?;
+    trigger()?;
     crate::dev::prepare()?;
     if instances()? < INSTANCES {
         fs::write(INOTIFY, INSTANCES.to_string()).with_context(|| format!("raising {INOTIFY}"))?;
