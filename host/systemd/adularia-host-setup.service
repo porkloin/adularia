@@ -1,6 +1,6 @@
 # Host setup that runs at every boot: gamer's host account, virtual input device ownership, SELinux.
-# Paths are the image layout: an image can't ship anything under /usr/local (on image hosts it's a symlink to
-# /var/usrlocal). adularia-host install overrides ExecStart and the data dir with a drop-in in /etc/systemd/system.
+# Paths are the image layout. adularia-host install uses /var/lib/adularia instead and overrides ExecStart and the data
+# dir with a drop-in in /etc/systemd/system.
 [Unit]
 Description=adularia host setup (gamer account, virtual input devices, SELinux)
 After=systemd-modules-load.service systemd-udevd.service adularia-origin.socket

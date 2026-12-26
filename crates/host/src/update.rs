@@ -10,6 +10,7 @@ use std::{
     env,
     ffi::OsString,
     fs,
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -357,6 +358,24 @@ impl Target {
     }
 }
 
+/// Servers from 0.2.0 and earlier run the host tool from its old path.
+fn repath(pod: &Path) -> Result<bool> {
+    if pod.is_symlink() || !pod.is_file() {
+        return Ok(false);
+    }
+    let text = fs::read_to_string(pod)?;
+    let new = text.replace(install::OLD_BIN, install::BIN);
+    if new == text {
+        return Ok(false);
+    }
+    install::write(
+        pod.to_str().context("invalid unit path")?,
+        new.as_bytes(),
+        fs::metadata(pod)?.permissions().mode() & 0o777,
+    )?;
+    Ok(true)
+}
+
 pub fn run_update(cmd: &str, args: &[OsString], servers: &BTreeMap<String, PathBuf>) -> Result<()> {
     let (requested, args) = if cmd == "tag" {
         let (value, rest) = args
@@ -382,6 +401,7 @@ pub fn run_update(cmd: &str, args: &[OsString], servers: &BTreeMap<String, PathB
         ),
     };
     let mut targets = Vec::new();
+    let mut moved = false;
     let config = PathBuf::from(env::var_os("HOME").context("missing HOME")?).join(".config");
     let units = config.join("containers/systemd");
     for (name, dir) in servers {
@@ -392,6 +412,7 @@ pub fn run_update(cmd: &str, args: &[OsString], servers: &BTreeMap<String, PathB
             dir == &units,
             "update externally managed {name} through its installer"
         );
+        moved |= Path::new(install::BIN).exists() && repath(&dir.join(format!("{name}.pod")))?;
         let game = Target::read(dir, name.clone())?;
         let channel = requested.unwrap_or(game.channel(dir)?);
         targets.push((game, channel, false));
@@ -413,6 +434,9 @@ pub fn run_update(cmd: &str, args: &[OsString], servers: &BTreeMap<String, PathB
         cmd != "update-container" || !targets.is_empty(),
         "no installed servers. Run adularia list"
     );
+    if moved {
+        run(systemctl().arg("daemon-reload"))?;
+    }
     let cli = matches!(cmd, "update" | "update-cli");
     let mut images = BTreeMap::new();
     for channel in targets
@@ -451,4 +475,24 @@ pub fn run_update(cmd: &str, args: &[OsString], servers: &BTreeMap<String, PathB
         println!("Default image tag: {channel}");
     }
     Ok(())
+}
+
+#[test]
+fn old_servers_use_the_new_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let pod = dir.path().join("demo.pod");
+    fs::write(
+        &pod,
+        format!(
+            "[Service]\nExecStartPost={} gateway demo\n",
+            install::OLD_BIN
+        ),
+    )
+    .unwrap();
+    assert!(repath(&pod).unwrap());
+    assert_eq!(
+        fs::read_to_string(&pod).unwrap(),
+        format!("[Service]\nExecStartPost={} gateway demo\n", install::BIN)
+    );
+    assert!(!repath(&pod).unwrap());
 }

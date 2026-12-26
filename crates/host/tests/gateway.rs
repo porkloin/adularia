@@ -118,7 +118,7 @@ fn production_quadlets_keep_game_and_gateway_separate() {
                 "PodmanArgs=--share=net,uts",
                 "BindsTo=adularia-gateway-pod.service",
                 "After=adularia-gateway-pod.service",
-                "ExecStartPost=/usr/local/libexec/adularia/adularia-host-setup gateway adularia",
+                "ExecStartPost=/var/lib/adularia/adularia-host-setup gateway adularia",
             ][..],
         ),
         (

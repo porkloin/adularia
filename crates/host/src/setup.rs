@@ -133,6 +133,16 @@ fn module_present() -> Result<bool> {
         .any(|s| s.split_whitespace().next() == Some("adularia")))
 }
 
+/// Load the SELinux module unless this version of it is already there.
+pub fn module(cil: &Path) -> Result<()> {
+    let checksum = hash(&fs::read(cil)?);
+    if fs::read_to_string(STAMP).unwrap_or_default().trim() != checksum || !module_present()? {
+        run(Command::new("semodule").arg("-i").arg(cil))?;
+        write(STAMP, checksum.as_bytes(), 0o644)?;
+    }
+    Ok(())
+}
+
 pub fn setup() -> Result<()> {
     let owner = configured()?;
     let (uid, gid) = identity(&owner, false)?;
@@ -166,11 +176,7 @@ pub fn setup() -> Result<()> {
         let path = std::env::var_os("ADULARIA_HOST_DIR")
             .unwrap_or_else(|| "/usr/share/adularia/host".into());
         let cil = Path::new(&path).join("adularia.cil");
-        let checksum = hash(&fs::read(&cil)?);
-        if fs::read_to_string(STAMP).unwrap_or_default().trim() != checksum || !module_present()? {
-            run(Command::new("semodule").arg("-i").arg(cil))?;
-            write(STAMP, checksum.as_bytes(), 0o644)?;
-        }
+        module(&cil)?;
     }
     println!("adularia maps gamer to {uid}:{gid}");
     Ok(())

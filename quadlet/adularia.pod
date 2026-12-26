@@ -13,4 +13,4 @@ ShmSize=1g
 [Service]
 # The game container starts only after this hook succeeds.
 EnvironmentFile=%h/.config/adularia/adularia.env
-ExecStartPost=/usr/local/libexec/adularia/adularia-host-setup gateway adularia
+ExecStartPost=/var/lib/adularia/adularia-host-setup gateway adularia

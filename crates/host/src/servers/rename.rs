@@ -25,6 +25,10 @@ fn rewrite(text: &str, old: &str, new: &str) -> String {
             ("Environment=TS_HOSTNAME=", ""),
             ("EnvironmentFile=%h/.config/adularia/", ".env"),
             (
+                "ExecStartPost=/var/lib/adularia/adularia-host-setup gateway ",
+                "",
+            ),
+            (
                 "ExecStartPost=/usr/local/libexec/adularia/adularia-host-setup gateway ",
                 "",
             ),

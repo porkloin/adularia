@@ -20,3 +20,5 @@
 ; Moonshine (0.23+) finds its gamepads by watching /dev/input with inotify. The container may already list that folder;
 ; watching only tells it when an entry changes. Opening a device still needs its own label and owner.
 (allow container_userns_t device_t (dir (watch)))
+; systemd and udev run the host tool from here.
+(filecon "/var/lib/adularia/adularia-host-setup" file (system_u object_r bin_t ((s0) (s0))))
