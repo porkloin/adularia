@@ -32,7 +32,7 @@ pub fn numbered(name: &str, prefix: &str) -> bool {
 }
 
 /// The container's own level, from its process label. Without categories it is not private.
-fn level(label: &str) -> Option<&str> {
+pub fn level(label: &str) -> Option<&str> {
     let level = label
         .trim_end_matches(['\0', '\n'])
         .strip_prefix("system_u:system_r:container_userns_t:")?;
@@ -53,7 +53,7 @@ fn sysname(uinput: &OwnedFd) -> Option<String> {
 }
 
 /// Whether this process holds the uinput file that made `device`. Processes come and go, so errors mean no.
-fn created(pid: i32, uinput: u64, device: &str) -> bool {
+pub fn created(pid: i32, uinput: u64, device: &str) -> bool {
     let Ok(files) = fs::read_dir(format!("/proc/{pid}/fd")) else {
         return false;
     };

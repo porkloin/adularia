@@ -13,11 +13,22 @@ main() {
 
     # Only quickstart invokes sudo, to install the CLI and configure the host.
     "$tmp/adularia-host" quickstart
-    if [ "$cli" = "$HOME/.local/bin/adularia" ] && [ ! -L "$cli" ]; then
-        mkdir -p "$HOME/.local/bin"
-        ln -sT /usr/local/bin/adularia "$cli"
-    fi
+    link_command
     adularia --help >/dev/null
+}
+
+# Host setup links /usr/local/bin/adularia. That folder may be read-only, or not on PATH.
+link_command() {
+    [ "$(command -v adularia || :)" != /usr/local/bin/adularia ] || return 0
+    target=/var/lib/adularia/adularia-host-setup
+    [ -x "$target" ] || target=/usr/local/bin/adularia
+    mkdir -p "$HOME/.local/bin"
+    ln -sfT "$target" "$HOME/.local/bin/adularia"
+    echo "Linked $HOME/.local/bin/adularia"
+    case ":$PATH:" in
+        *:"$HOME/.local/bin":*) ;;
+        *) fail "Installed. Add $HOME/.local/bin to PATH to use the adularia command." ;;
+    esac
 }
 
 fail() { echo "$*" >&2; exit 1; }
@@ -28,16 +39,18 @@ check_host() {
         command -v "$tool" >/dev/null || fail "Install $tool first."
     done
 
-    case ":$PATH:" in
-        *:/usr/local/bin:*) cli=/usr/local/bin/adularia ;;
-        *:"$HOME/.local/bin":*) cli=$HOME/.local/bin/adularia ;;
-        *) fail 'Add /usr/local/bin to PATH and run the installer again.' ;;
-    esac
-    if [ "$cli" = "$HOME/.local/bin/adularia" ] && { [ -e "$cli" ] || [ -L "$cli" ]; }; then
-        [ "$(readlink "$cli")" = /usr/local/bin/adularia ] || fail "Refusing to replace $cli."
+    cli=$HOME/.local/bin/adularia
+    if [ -e "$cli" ] || [ -L "$cli" ]; then
+        case "$(readlink "$cli")" in
+            /usr/local/bin/adularia|/var/lib/adularia/adularia-host-setup) ;;
+            *) fail "Refusing to replace $cli." ;;
+        esac
     fi
     current=$(command -v adularia || :)
-    [ -z "$current" ] || [ "$current" = "$cli" ] || fail "Another adularia is on PATH at $current."
+    case "$current" in
+        ''|/usr/local/bin/adularia|"$cli") ;;
+        *) fail "Another adularia is on PATH at $current." ;;
+    esac
 }
 
 extract_installer() {

@@ -7,6 +7,7 @@ mod info;
 mod install;
 mod instance;
 mod manifests;
+mod origin;
 mod pad;
 mod servers;
 mod setup;
@@ -49,10 +50,12 @@ fn main() -> Result<()> {
     {
         return gateway::connect(name.to_str().context("invalid instance")?);
     }
-    // The boot unit runs this executable without arguments. adularia-pad@ and adularia-hidraw@ name a device.
+    // The boot unit runs this executable without arguments. udev and its services name a device.
     let argv: Vec<_> = env::args_os().skip(1).collect();
     let argv: Vec<_> = argv.iter().filter_map(|arg| arg.to_str()).collect();
     match argv[..] {
+        ["origin"] => return origin::answer(),
+        ["origin", input] => return origin::ask(input),
         ["pad", node] => return pad::assign(node),
         ["hidraw", "add", node] => return dev::add(node),
         ["hidraw", "remove", node] => return dev::remove(node),

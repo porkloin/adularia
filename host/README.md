@@ -20,11 +20,19 @@ Servers use `/dev/adularia` as their `/dev`. The host setup creates it at boot w
 basic devices, and a second service adds the `hidraw` nodes of Moonshine's own
 controllers while they exist. Native Steam Controllers need it.
 
+## Hosts with a desktop
+
+The host's own keyboards, mice and controllers stay out of the servers. What the servers
+create stays off the desktop: udev puts it on a separate seat, `seat-adularia`, and silences
+the virtual keyboards and mice that Steam makes there. While a server runs, udev asks
+a root service, `adularia-origin`, who made each virtual input device. Desktop Steam keeps working.
+Bluetooth keyboards and controllers share `/dev/uhid` with the servers, so the host's Bluetooth service keeps its access to it.
+
 Moonshine's microphone port is not forwarded.
 
 ## Existing servers
 
-Install new host files before updating servers from 0.1.0: run the
+Install new host files before updating servers from 0.2.0 or earlier: run the
 [installer](../README.md#1-install-and-create-a-host) again, then `adularia update`.
 It keeps servers, data and settings. `adularia update --id NAME` in 0.1.0 does not check this.
 
@@ -75,7 +83,13 @@ and CDI registration.
 
 ## Maintenance
 
-The installer adds `/usr/local/bin/adularia`. Run `sudo adularia doctor` to check setup.
+The installer puts its program in `/var/lib/adularia` and links `/usr/local/bin/adularia` to it.
+Run `sudo adularia doctor` to check setup.
+
+On image-based systems such as Bazzite and Silverblue, Easy Anti-Cheat's Linux version makes
+`/usr/local` read-only and hides its contents. Servers keep working. If the `adularia` command
+is gone, run the [installer](../README.md#1-install-and-create-a-host) again: it links the command from `~/.local/bin`.
+`sudo` does not look there, so use `sudo ~/.local/bin/adularia doctor`.
 `pair` and `mount` detect running servers using the published image and matching pod
 and container names. Pass `--id NAME` to select one.
 

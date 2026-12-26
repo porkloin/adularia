@@ -1,0 +1,15 @@
+# One question from udev. adularia-host install overrides ExecStart with a drop-in in /etc/systemd/system.
+[Unit]
+Description=adularia virtual input device origin
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/libexec/adularia/adularia-host-setup origin
+StandardInput=socket
+StandardError=journal
+TimeoutStartSec=5
+RuntimeMaxSec=5
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+PrivateNetwork=yes
+ProtectHome=yes
+ProtectSystem=strict

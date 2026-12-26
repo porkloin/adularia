@@ -11,7 +11,7 @@ use std::{
 pub const CONF: &str = "/etc/adularia/host.conf";
 pub const SYSUSERS: &str = "/run/sysusers.d/adularia.conf";
 pub const STAMP: &str = "/var/lib/adularia/selinux.sha256";
-const DEVICES: [&str; 2] = ["uinput", "uhid"];
+pub const DEVICES: [&str; 2] = ["uinput", "uhid"];
 /// Every rootless container of the Quadlet owner counts against one limit, 128 by default. Beyond it Moonshine cannot
 /// watch for gamepads, and its sessions start without any.
 const INOTIFY: &str = "/proc/sys/fs/inotify/max_user_instances";
@@ -133,25 +133,45 @@ fn module_present() -> Result<bool> {
         .any(|s| s.split_whitespace().next() == Some("adularia")))
 }
 
-pub fn setup() -> Result<()> {
-    let owner = configured()?;
-    let (uid, gid) = identity(&owner, false)?;
-    let spec = format!(
-        "g adularia {gid}\nu adularia {uid}:{gid} \"adularia streaming (container gamer)\" - /usr/sbin/nologin\n"
-    );
-    write(SYSUSERS, spec.as_bytes(), 0o644)?;
-    run(Command::new("systemd-sysusers").arg(SYSUSERS))?;
-    identity(&owner, true)?;
-    for dev in DEVICES {
-        run(Command::new("modprobe").arg(dev))?;
+/// Load the SELinux module unless this version of it is already there.
+pub fn module(cil: &Path) -> Result<()> {
+    let checksum = hash(&fs::read(cil)?);
+    if fs::read_to_string(STAMP).unwrap_or_default().trim() != checksum || !module_present()? {
+        run(Command::new("semodule").arg("-i").arg(cil))?;
+        write(STAMP, checksum.as_bytes(), 0o644)?;
     }
+    Ok(())
+}
+
+/// Apply the udev rules to the virtual input devices.
+pub fn trigger() -> Result<()> {
     run(Command::new("udevadm").args([
         "trigger",
         "--action=add",
         "/sys/devices/virtual/misc/uinput",
         "/sys/devices/virtual/misc/uhid",
     ]))?;
-    run(Command::new("udevadm").arg("settle"))?;
+    run(Command::new("udevadm").arg("settle"))
+}
+
+pub fn setup() -> Result<()> {
+    let owner = configured()?;
+    let (uid, gid) = identity(&owner, false)?;
+    let spec = format!(
+        "g adularia {gid}\nu adularia {uid}:{gid} \"adularia streaming (container gamer)\" - /usr/sbin/nologin\n"
+    );
+    let new_account = entry("passwd", "adularia")?.is_none();
+    write(SYSUSERS, spec.as_bytes(), 0o644)?;
+    run(Command::new("systemd-sysusers").arg(SYSUSERS))?;
+    identity(&owner, true)?;
+    // udev looks accounts up when it reads its rules, and a reload does not read unchanged files again.
+    if new_account {
+        run(Command::new("systemctl").args(["restart", "systemd-udevd.service"]))?;
+    }
+    for dev in DEVICES {
+        run(Command::new("modprobe").arg(dev))?;
+    }
+    trigger()?;
     crate::dev::prepare()?;
     if instances()? < INSTANCES {
         fs::write(INOTIFY, INSTANCES.to_string()).with_context(|| format!("raising {INOTIFY}"))?;
@@ -161,11 +181,7 @@ pub fn setup() -> Result<()> {
         let path = std::env::var_os("ADULARIA_HOST_DIR")
             .unwrap_or_else(|| "/usr/share/adularia/host".into());
         let cil = Path::new(&path).join("adularia.cil");
-        let checksum = hash(&fs::read(&cil)?);
-        if fs::read_to_string(STAMP).unwrap_or_default().trim() != checksum || !module_present()? {
-            run(Command::new("semodule").arg("-i").arg(cil))?;
-            write(STAMP, checksum.as_bytes(), 0o644)?;
-        }
+        module(&cil)?;
     }
     println!("adularia maps gamer to {uid}:{gid}");
     Ok(())
@@ -174,6 +190,10 @@ pub fn setup() -> Result<()> {
 /// Whether the boot setup has prepared what servers need from this release.
 pub fn ready() -> Result<()> {
     crate::dev::check()?;
+    ensure!(
+        Path::new(crate::origin::SOCKET).exists(),
+        "adularia-origin.socket is not running. Run sudo systemctl restart adularia-host-setup"
+    );
     ensure!(
         instances()? >= INSTANCES,
         "{INOTIFY} is below {INSTANCES}. Run sudo adularia setup"
@@ -192,7 +212,7 @@ pub fn doctor() -> Result<()> {
         let path = format!("/dev/{dev}");
         let meta = fs::symlink_metadata(&path).with_context(|| path.clone())?;
         ensure!(
-            meta.file_type().is_char_device() && meta.uid() == uid && meta.mode() & 0o777 == 0o600,
+            meta.file_type().is_char_device() && meta.uid() == uid && meta.mode() & 0o607 == 0o600,
             "check owner and mode of {path}"
         );
     }
