@@ -139,11 +139,14 @@ pub fn setup() -> Result<()> {
     let spec = format!(
         "g adularia {gid}\nu adularia {uid}:{gid} \"adularia streaming (container gamer)\" - /usr/sbin/nologin\n"
     );
+    let new_account = entry("passwd", "adularia")?.is_none();
     write(SYSUSERS, spec.as_bytes(), 0o644)?;
     run(Command::new("systemd-sysusers").arg(SYSUSERS))?;
     identity(&owner, true)?;
-    // udev skips rules that name an account it does not know, and the first install loads them before this one exists.
-    run(Command::new("udevadm").args(["control", "--reload"]))?;
+    // udev looks accounts up when it reads its rules, and a reload does not read unchanged files again.
+    if new_account {
+        run(Command::new("systemctl").args(["restart", "systemd-udevd.service"]))?;
+    }
     for dev in DEVICES {
         run(Command::new("modprobe").arg(dev))?;
     }
