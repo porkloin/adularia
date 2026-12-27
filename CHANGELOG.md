@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/porkloin/adularia/compare/v0.2.0...v0.3.0) (2026-12-27)
+
+
+### Features
+
+* install custom Proton builds from the CLI ([#12](https://github.com/porkloin/adularia/issues/12)) ([2fe9d23](https://github.com/porkloin/adularia/commit/2fe9d23bda834fe658ff38908dd8e4f6db20245c))
+
+
+### Bug Fixes
+
+* keep server input devices off the host desktop ([#10](https://github.com/porkloin/adularia/issues/10)) ([8d5030b](https://github.com/porkloin/adularia/commit/8d5030bcdfc82dd006078659326ccdff07c73480))
+
 ## [0.2.0](https://github.com/porkloin/adularia/compare/v0.1.0...v0.2.0) (2026-12-25)
 
 
