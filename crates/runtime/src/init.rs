@@ -17,6 +17,11 @@ pub fn start() -> Result<()> {
     let (uid, gid) = (gamer.uid.as_raw(), gamer.gid.as_raw());
     ensure!(uid == 1000 && gid != 0, "unexpected gamer identity");
     let assign = |path: &Path| chown(path, Some(uid), Some(gid));
+    // Podman's devpts mount keeps this closed, and gamer's terminals need it. NVIDIA servers have podman's own /dev.
+    let ptmx = Path::new("/dev/pts/ptmx");
+    if ptmx.exists() {
+        fs::set_permissions(ptmx, fs::Permissions::from_mode(0o666))?;
+    }
     // Delegate only cgroup entries owned by mapped container root.
     let root = Path::new("/sys/fs/cgroup");
     for item in fs::read_dir(root)? {

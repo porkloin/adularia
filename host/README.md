@@ -44,6 +44,7 @@ or Intel graphics, save this as `~/.config/containers/systemd/NAME.container.d/d
 # Clear the device list from the original Quadlet.
 AddDevice=
 Volume=/dev/adularia:/dev:ro
+Mount=type=devpts,destination=/dev/pts
 Volume=/dev/dri:/dev/dri
 Volume=/dev/uinput:/dev/uinput
 Volume=/dev/uhid:/dev/uhid

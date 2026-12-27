@@ -37,8 +37,10 @@ Volume=%h/games/machine-id:/etc/machine-id:ro,Z
 
 # GPU, plus virtual input. Moonshine creates gamepads at runtime, so /dev/input and /dev itself are folders of the host.
 # /dev/adularia comes from the host setup. It has only the basic devices and the hidraw nodes of Moonshine's gamepads.
-# Podman can't add devices to a /dev that is a volume, so the devices are volumes too.
+# Podman can't add devices to a /dev that is a volume, so the devices are volumes too. It also leaves out
+# /dev/pts, which terminals such as adularia shell need.
 Volume=/dev/adularia:/dev:ro
+Mount=type=devpts,destination=/dev/pts
 Volume=/dev/dri:/dev/dri
 Volume=/dev/uinput:/dev/uinput
 Volume=/dev/uhid:/dev/uhid
