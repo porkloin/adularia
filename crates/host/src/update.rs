@@ -358,22 +358,41 @@ impl Target {
     }
 }
 
-/// Servers from 0.2.0 and earlier run the host tool from its old path.
-fn repath(pod: &Path) -> Result<bool> {
-    if pod.is_symlink() || !pod.is_file() {
+/// Change a unit file in place. Leaves links alone.
+fn rewrite(unit: &Path, change: impl Fn(&str) -> String) -> Result<bool> {
+    if unit.is_symlink() || !unit.is_file() {
         return Ok(false);
     }
-    let text = fs::read_to_string(pod)?;
-    let new = text.replace(install::OLD_BIN, install::BIN);
+    let text = fs::read_to_string(unit)?;
+    let new = change(&text);
     if new == text {
         return Ok(false);
     }
     install::write(
-        pod.to_str().context("invalid unit path")?,
+        unit.to_str().context("invalid unit path")?,
         new.as_bytes(),
-        fs::metadata(pod)?.permissions().mode() & 0o777,
+        fs::metadata(unit)?.permissions().mode() & 0o777,
     )?;
     Ok(true)
+}
+
+/// Servers from 0.2.0 and earlier run the host tool from its old path.
+fn repath(pod: &Path) -> Result<bool> {
+    rewrite(pod, |text| text.replace(install::OLD_BIN, install::BIN))
+}
+
+/// Servers from 0.2.0 have no /dev/pts, so adularia shell fails in a terminal.
+fn terminals(unit: &Path) -> Result<bool> {
+    const DEV: &str = "\nVolume=/dev/adularia:/dev:ro\n";
+    rewrite(unit, |text| {
+        if text.contains("destination=/dev/pts") {
+            return text.into();
+        }
+        text.replace(
+            DEV,
+            &format!("{DEV}Mount=type=devpts,destination=/dev/pts\n"),
+        )
+    })
 }
 
 pub fn run_update(cmd: &str, args: &[OsString], servers: &BTreeMap<String, PathBuf>) -> Result<()> {
@@ -413,6 +432,8 @@ pub fn run_update(cmd: &str, args: &[OsString], servers: &BTreeMap<String, PathB
             "update externally managed {name} through its installer"
         );
         moved |= Path::new(install::BIN).exists() && repath(&dir.join(format!("{name}.pod")))?;
+        moved |= terminals(&dir.join(format!("{name}.container")))?;
+        moved |= terminals(&dir.join(format!("{name}.container.d/devices.conf")))?;
         let game = Target::read(dir, name.clone())?;
         let channel = requested.unwrap_or(game.channel(dir)?);
         targets.push((game, channel, false));
@@ -495,4 +516,19 @@ fn old_servers_use_the_new_path() {
         format!("[Service]\nExecStartPost={} gateway demo\n", install::BIN)
     );
     assert!(!repath(&pod).unwrap());
+}
+
+#[test]
+fn older_servers_get_terminals() {
+    let dir = tempfile::tempdir().unwrap();
+    let unit = dir.path().join("demo.container");
+    let new = include_str!("../../../quadlet/adularia.container");
+    let old = new.replace("Mount=type=devpts,destination=/dev/pts\n", "");
+    assert_ne!(old, new);
+    fs::write(&unit, old).unwrap();
+    assert!(terminals(&unit).unwrap());
+    assert_eq!(fs::read_to_string(&unit).unwrap(), new);
+    assert!(!terminals(&unit).unwrap());
+    fs::write(&unit, "[Container]\nAddDevice=/dev/dri\n").unwrap();
+    assert!(!terminals(&unit).unwrap());
 }

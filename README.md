@@ -64,7 +64,24 @@ adularia mount "$HOME/.local/share/Steam/steamapps/common" --id bigbrother
 adularia restart --id bigbrother
 ```
 
-### 4. Set up and secure a second streaming container
+### 4. Install other Proton versions
+
+```bash
+# Get the newest GE-Proton. Other sources: cachyos and dw (DW-Proton).
+adularia proton add ge --id bigbrother
+
+# Or choose a version.
+adularia proton list ge --id bigbrother
+adularia proton add ge GE-Proton11-19 --id bigbrother
+
+# See what is installed, and remove one.
+adularia proton list --id bigbrother
+adularia proton remove NAME --id bigbrother
+```
+
+Restart Steam, then select the version in the game's **Properties > Compatibility**.
+
+### 5. Set up and secure a second streaming container
 
 ```bash
 # Create a second server with a separate Steam login and library on the same GPU.
@@ -80,7 +97,7 @@ adularia info --id littlebrother
 adularia web off --id littlebrother
 ```
 
-### 5. Restart, stop or clean up
+### 6. Restart, stop or clean up
 
 ```bash
 # Restart the second server.
@@ -96,7 +113,7 @@ adularia rename arcade --id littlebrother
 adularia delete --id arcade
 ```
 
-### 6. Updates and versions
+### 7. Updates and versions
 
 `latest` tracks signed releases. `edge` tracks development builds of Adularia and Moonshine.
 

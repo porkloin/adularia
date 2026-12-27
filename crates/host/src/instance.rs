@@ -43,6 +43,43 @@ fn server<'a>(listing: &'a str, requested: Option<&str>) -> Result<(&'a str, &'a
     }
 }
 
+/// The name and container ID of the one running server, or of the requested one.
+pub fn find(requested: Option<&str>) -> Result<(String, String)> {
+    let output = Command::new("podman")
+        .args([
+            "ps",
+            "--no-trunc",
+            "--format",
+            "{{.Names}}|{{.PodName}}|{{.Image}}|{{.ID}}",
+        ])
+        .output()?;
+    ensure!(
+        output.status.success(),
+        "podman ps failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let listing = String::from_utf8(output.stdout)?;
+    let (name, id) = server(&listing, requested)?;
+    Ok((name.into(), id.into()))
+}
+
+/// podman exec as the gaming user. Add the container ID and a command.
+pub fn gamer() -> Command {
+    let mut exec = Command::new("podman");
+    exec.args([
+        "exec",
+        "--user",
+        "gamer",
+        "--workdir",
+        "/home/gamer",
+        "--env",
+        "HOME=/home/gamer",
+        "--env",
+        "XDG_RUNTIME_DIR=/run/user/1000",
+    ]);
+    exec
+}
+
 pub fn dispatch(cmd: &str, args: Vec<OsString>, requested: Option<&str>) -> Result<()> {
     let mut copy = false;
     let mut positional = Vec::new();
@@ -89,34 +126,10 @@ pub fn dispatch(cmd: &str, args: Vec<OsString>, requested: Option<&str>) -> Resu
             "usage: adularia mount PATH/steamapps/common [--copy] [--id NAME]"
         );
     }
-    let output = Command::new("podman")
-        .args([
-            "ps",
-            "--no-trunc",
-            "--format",
-            "{{.Names}}|{{.PodName}}|{{.Image}}|{{.ID}}",
-        ])
-        .output()?;
-    ensure!(
-        output.status.success(),
-        "podman ps failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let listing = String::from_utf8(output.stdout)?;
-    let (name, id) = server(&listing, requested)?;
+    let (name, id) = find(requested)?;
+    let (name, id) = (name.as_str(), id.as_str());
     if matches!(cmd, "application" | "shell") {
-        let mut exec = Command::new("podman");
-        exec.args([
-            "exec",
-            "--user",
-            "gamer",
-            "--workdir",
-            "/home/gamer",
-            "--env",
-            "HOME=/home/gamer",
-            "--env",
-            "XDG_RUNTIME_DIR=/run/user/1000",
-        ]);
+        let mut exec = gamer();
         if cmd == "shell" {
             exec.arg("-i");
             if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {

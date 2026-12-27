@@ -157,6 +157,7 @@ echo nvidia.com/gpu=all"#,
             && generated.contains("\nAddDevice=/dev/uinput\nAddDevice=/dev/uhid\n")
             && !generated.contains("/dev/dri")
             && !generated.contains("/dev/adularia")
+            && !generated.contains("devpts")
     );
     assert!(generated.contains("ReadOnly=true") && generated.contains("Pod=demo.pod"));
 }
