@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/porkloin/adularia/compare/v0.3.0...v0.4.0) (2026-12-28)
+
+
+### Features
+
+* set a default Proton and lasting game variables ([#13](https://github.com/porkloin/adularia/issues/13)) ([25926c9](https://github.com/porkloin/adularia/commit/25926c9c8903087b9004a93a9970ca2163e1c5f7))
+
 ## [0.3.0](https://github.com/porkloin/adularia/compare/v0.2.0...v0.3.0) (2026-12-27)
 
 
