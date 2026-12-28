@@ -89,9 +89,9 @@ adularia proton default NAME --id bigbrother
 adularia proton default off --id bigbrother
 
 # Set variables for all games, see them, and remove one. They apply the next time Steam starts.
-adularia proton env set PROTON_FSR4_UPGRADE=1 PROTON_ENABLE_WAYLAND=1 --id bigbrother
+adularia proton env set PROTON_FSR4_UPGRADE=1 PROTON_FSR4_INDICATOR=1 --id bigbrother
 adularia proton env --id bigbrother
-adularia proton env unset PROTON_ENABLE_WAYLAND --id bigbrother
+adularia proton env unset PROTON_FSR4_INDICATOR --id bigbrother
 ```
 
 Servers run Steam in its Steam Deck mode, where Valve's choice for a game beats the default in Steam's settings.
