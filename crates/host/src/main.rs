@@ -1,5 +1,6 @@
 mod apparmor;
 mod cap;
+mod compat;
 mod dev;
 mod gateway;
 mod gpu;
@@ -68,7 +69,8 @@ fn main() -> Result<()> {
             "adularia quickstart | add [NAME] [--tailscale-only] | list | info | version
 adularia application add steam [--id NAME]
 adularia shell [--id NAME]
-adularia proton list [SOURCE] | add SOURCE [VERSION] | remove NAME
+adularia proton list [SOURCE] | add SOURCE [VERSION] | remove NAME | default NAME|off
+adularia proton env [set KEY=VALUE ... | unset KEY ...]
 adularia rename NEW_NAME --id NAME
 adularia start|stop|restart|delete --id NAME
 adularia pair PIN [uniqueid] | pairing on|off | mount PATH/steamapps/common [--copy]
