@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/porkloin/adularia/compare/v0.4.0...v0.5.0) (2027-01-01)
+
+
+### Features
+
+* update without sudo after the first install ([#16](https://github.com/porkloin/adularia/issues/16)) ([6cacf5e](https://github.com/porkloin/adularia/commit/6cacf5e9775b659cfacfac5edbf1a5f5f10ca100))
+
 ## [0.4.0](https://github.com/porkloin/adularia/compare/v0.3.0...v0.4.0) (2026-12-28)
 
 
