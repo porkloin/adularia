@@ -36,113 +36,46 @@ adularia shell --id bigbrother
 > [!NOTE]
 > Steam installs on first launch. You may see a black screen for about 30 seconds while it downloads.
 
-### 2. Pair a client and choose remote access settings
+### 2. Pair Moonlight
 
 ```bash
-# Show Moonlight addresses and any available web URLs.
+# Show the addresses to add in Moonlight.
 adularia info
 
-# For LAN play, allow the streaming ports through your firewall if needed.
-# Add a listed host in Moonlight, then replace 1234 with its PIN.
+# Replace 1234 with the PIN Moonlight shows.
 adularia pair 1234
-
-# Optional: follow the login link for remote play and the web UI.
-adularia tailscale
-
-# Add the Tailscale host in Moonlight. If prompted, pair again in the web UI.
-adularia info
-
-# Optional: block new pairings once all your devices are connected.
-adularia pairing off --id bigbrother
 ```
 
-### 3. Import existing game downloads from the host
+You may need to allow the streaming ports through your firewall.
+
+For remote play and the web UI, run `adularia tailscale` and follow the login link. Then add the Tailscale host from `adularia info` in Moonlight.
+
+### 3. Import games you already have
 
 ```bash
-# Quit desktop Steam and end the stream. Steam detects installed games on restart.
+# Quit desktop Steam and end the stream first.
 adularia mount "$HOME/.local/share/Steam/steamapps/common" --id bigbrother
 adularia restart --id bigbrother
 ```
 
-### 4. Install other Proton versions
+### 4. Add another server
 
 ```bash
-# Get the newest GE-Proton. Other sources: cachyos and dw (DW-Proton).
-adularia proton add ge --id bigbrother
-
-# Or choose a version.
-adularia proton list ge --id bigbrother
-adularia proton add ge GE-Proton11-19 --id bigbrother
-
-# See what is installed, and remove one.
-adularia proton list --id bigbrother
-adularia proton remove NAME --id bigbrother
-```
-
-Restart Steam, then select the version in the game's **Properties > Compatibility**, or use it for every Windows game:
-
-```bash
-# Quit Steam first. Games where you chose another version keep it. Run this again after installing games.
-adularia proton default NAME --id bigbrother
-
-# Let Steam choose again.
-adularia proton default off --id bigbrother
-
-# Set variables for all games, see them, and remove one. They apply the next time Steam starts.
-adularia proton env set PROTON_FSR4_UPGRADE=1 PROTON_FSR4_INDICATOR=1 --id bigbrother
-adularia proton env --id bigbrother
-adularia proton env unset PROTON_FSR4_INDICATOR --id bigbrother
-```
-
-Servers run Steam in its Steam Deck mode, where Valve's choice for a game beats the default in Steam's settings.
-
-### 5. Set up and secure a second streaming container
-
-```bash
-# Create a second server with a separate Steam login and library on the same GPU.
+# This one has its own Steam login and library, on the same GPU.
 adularia add littlebrother
-
-# Give the second server its own Tailscale node.
-adularia tailscale --id littlebrother
-
-# Show the second server’s connection details.
 adularia info --id littlebrother
-
-# Turn off the second server’s web UI.
-adularia web off --id littlebrother
 ```
 
-### 6. Restart, stop or clean up
+### 5. Update
 
 ```bash
-# Restart the second server.
-adularia restart --id littlebrother
-
-# Stop it and start it again.
-adularia stop --id littlebrother && sleep 5 && adularia start --id littlebrother
-
-# Rename the CLI instance. This stops it and keeps the Moonshine display name.
-adularia rename arcade --id littlebrother
-
-# Remove the second server. Its games, settings and logins stay on disk.
-adularia delete --id arcade
-```
-
-### 7. Updates and versions
-
-`latest` tracks signed releases. `edge` tracks development builds of Adularia and Moonshine.
-
-```bash
-# Show the CLI version and the selected and running image digests.
-adularia version
-
-# Update the CLI and all servers. If a release changes the host setup, this stops before
-# touching any server. Run the installer from step 1 again, then repeat it.
+# Update the CLI and all servers.
 adularia update
-
-# Try Moonshine development builds on the first server. Use latest to switch back.
-adularia tag edge --id bigbrother
 ```
+
+If a release changes the host setup, this stops before touching any server. Run the installer from step 1 again, then repeat it.
+
+See [docs/usage.md](docs/usage.md) for Proton versions, pairing and web settings, removing servers and development builds, and [host/README.md](host/README.md) for what the installer sets up.
 
 ## Isolation + trust
 
