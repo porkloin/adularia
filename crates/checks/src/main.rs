@@ -213,10 +213,16 @@ fn notices() -> Result<()> {
                     | "Apache-2.0/MIT"
                     | "Unlicense OR MIT"
                     | "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
+                    | "BSD-3-Clause"
             ),
             "review {dir:?} license: {license}"
         );
-        println!("{} {} (MIT)", pkg["name"], pkg["version"]);
+        let chosen = if license == "BSD-3-Clause" {
+            license
+        } else {
+            "MIT"
+        };
+        println!("{} {} ({chosen})", pkg["name"], pkg["version"]);
         let file = ["LICENSE-MIT", "LICENSE"]
             .map(|name| dir.join(name))
             .into_iter()
