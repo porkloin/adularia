@@ -61,6 +61,14 @@ jobs:
               ':!install.sh' ':!.github/workflows/'; then
             echo "skip_image=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Check that host changes raise the revision
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          old=$(git show "$BASE:host/revision" 2>/dev/null || echo 0)
+          new=$(cat host/revision)
+          [[ "$old" == "$new" ]] || (( ${new%% *} > ${old%% *} ))
       - name: Check manual release tag
         if: github.event_name == 'workflow_dispatch' && inputs.tag != ''
         run: |
@@ -158,6 +166,7 @@ jobs:
             done
             return 1
           }
+          .github/sign-helper.sh localhost/adularia:main cosign.pub
           retry podman push --digestfile digest localhost/adularia:main "$IMAGE:build-$REVISION-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           ref="$IMAGE@$(cat digest)"
           cosign sign -y --key env://COSIGN_PRIVATE_KEY "$ref"

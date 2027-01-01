@@ -12,7 +12,7 @@ main() {
     extract_installer
 
     # Only quickstart invokes sudo, to install the CLI and configure the host.
-    "$tmp/adularia-host" quickstart
+    "$tmp/adularia/host/adularia-host" quickstart
     link_command
     adularia --help >/dev/null
 }
@@ -58,8 +58,7 @@ extract_installer() {
     podman run --rm --pull=never --network=none --read-only --cap-drop=all \
         --security-opt=no-new-privileges --entrypoint=adularia-host-bundle \
         "$repo@$(cat "$tmp/digest")" >"$tmp/bundle.tar.gz"
-    tar -xzOf "$tmp/bundle.tar.gz" adularia/host/adularia-host >"$tmp/adularia-host"
-    chmod 700 "$tmp/adularia-host"
+    tar -xzf "$tmp/bundle.tar.gz" -C "$tmp" adularia/host
 }
 
 pull_signed_image() {

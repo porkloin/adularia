@@ -1,9 +1,7 @@
 //! Configure the game from inside its user namespace. Only the gateway holds Tailscale state.
-use crate::{
-    install,
-    servers::{output, systemctl},
-};
+use crate::servers::{output, systemctl};
 use adularia_common::run;
+use adularia_helper::install;
 use anyhow::{Context, Result, ensure};
 use std::{
     fs,

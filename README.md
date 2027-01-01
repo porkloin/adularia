@@ -22,8 +22,8 @@ Run multiple container-isolated [Moonshine](https://github.com/hgaiser/moonshine
 ### 1. Install and create a host
 
 ```bash
-# Install Adularia as your regular user. Host setup asks for sudo.
-# sudo is only required to install the CLI and configure the host. Containers run rootless.
+# Install Adularia as your regular user. Host setup asks for sudo once.
+# Later updates don't need it. Containers run rootless.
 curl -fsSL https://raw.githubusercontent.com/porkloin/adularia/main/install.sh | sh
 
 # Create and start your first server.

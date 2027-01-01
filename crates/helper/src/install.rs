@@ -1,24 +1,27 @@
-use crate::setup::{self, CONF};
+use crate::{
+    setup::{self, CONF},
+    updates,
+};
 use adularia_common::run;
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{env, fs, io::Write, os::unix::fs::PermissionsExt, path::Path, process::Command};
+use std::{fs, io::Write, os::unix::fs::PermissionsExt, path::Path, process::Command};
 
 const CLI: &str = "/usr/local/bin/adularia";
-/// Not under /usr: a systemd system extension (sysext) can make /usr/local read-only and hide what was in it. Easy
-/// Anti-Cheat installs one on image-based hosts.
-pub(crate) const BIN: &str = "/var/lib/adularia/adularia-host-setup";
+/// Root runs this. Not under /usr: a systemd system extension (sysext) can make /usr/local read-only and hide what was in
+/// it. Easy Anti-Cheat installs one on image-based hosts.
+pub const BIN: &str = "/var/lib/adularia/adularia-host-setup";
 /// Until 0.2.0. Server Quadlets from then name it.
-pub(crate) const OLD_BIN: &str = "/usr/local/libexec/adularia/adularia-host-setup";
+pub const OLD_BIN: &str = "/usr/local/libexec/adularia/adularia-host-setup";
 const OLD_CIL: &str = "/usr/local/share/adularia/host/adularia.cil";
 const CIL: &str = "/var/lib/adularia/host/adularia.cil";
 const UNIT: &str = "adularia-host-setup.service";
 const POLICY: &str = "/etc/containers/policy.json";
-pub(crate) const REPO: &str = "ghcr.io/porkloin/adularia";
+pub const REPO: &str = "ghcr.io/porkloin/adularia";
 const KEY: &str = "/etc/pki/containers/adularia.pub";
 const REGISTRY: &str = "/etc/containers/registries.d/adularia.yaml";
-pub(crate) const PUB: &[u8] = include_bytes!("../../../cosign.pub");
+pub const PUB: &[u8] = include_bytes!("../../../cosign.pub");
 const SIGSTORE: &[u8] =
     b"docker:\n  ghcr.io/porkloin/adularia:\n    use-sigstore-attachments: true\n";
 const FILES: &[(&str, &[u8])] = &[
@@ -57,6 +60,14 @@ const FILES: &[(&str, &[u8])] = &[
     (
         "/etc/systemd/system/adularia-origin@.service.d/adularia.conf",
         include_bytes!("../../../host/systemd/origin-local.conf"),
+    ),
+    (
+        "/etc/systemd/system/adularia-update.socket",
+        include_bytes!("../../../host/systemd/adularia-update.socket"),
+    ),
+    (
+        "/etc/systemd/system/adularia-update@.service",
+        include_bytes!("../../../host/systemd/adularia-update@.service"),
     ),
     (
         "/etc/modules-load.d/adularia.conf",
@@ -135,42 +146,6 @@ fn check_cli(path: &Path) -> Result<bool> {
     Ok(true)
 }
 
-/// The first installed host file under `root` that is not this release's.
-fn outdated(root: &Path) -> Option<&'static str> {
-    FILES
-        .iter()
-        .find(|(name, data)| {
-            fs::read(root.join(name.trim_start_matches('/')))
-                .ok()
-                .as_deref()
-                != Some(*data)
-        })
-        .map(|(name, _)| *name)
-}
-
-// Invoked via sudo from the freshly verified bundle. The boot unit and
-// gateway use the same executable as the CLI. Leave all services running.
-pub fn replace_cli() -> Result<()> {
-    ensure!(
-        env::var("SUDO_USER")? == setup::configured()?,
-        "run as the installed Quadlet owner"
-    );
-    // Updates run this before they switch any server, so an older CLI also stops here.
-    if let Some(name) = outdated(Path::new("/")) {
-        bail!(
-            "this release changes the host setup ({name}). No server was updated. Run the installer, then update again:\n  \
-             curl -fsSL https://raw.githubusercontent.com/porkloin/adularia/main/install.sh | sh"
-        );
-    }
-    ensure!(Path::new(BIN).is_file(), "install Adularia first");
-    setup::ready()?;
-    write(BIN, &fs::read("/proc/self/exe")?, 0o755)?;
-    if Path::new("/sys/fs/selinux/enforce").exists() {
-        run(Command::new("restorecon").arg(BIN))?;
-    }
-    Ok(())
-}
-
 pub fn install(user: &str) -> Result<()> {
     setup::identity(user, false)?;
     check_cli(Path::new(CLI))?;
@@ -240,7 +215,7 @@ fn reload() -> Result<()> {
 pub fn uninstall() -> Result<()> {
     // Refuse other versions or locally edited files. Keep account, trust and user data.
     ensure!(
-        fs::read(BIN)? == fs::read(env::current_exe()?)?,
+        updates::installed() == updates::revision(),
         "use the matching installed version"
     );
     for &(name, data) in FILES {
@@ -248,7 +223,9 @@ pub fn uninstall() -> Result<()> {
     }
     crate::apparmor::uninstall()?;
     run(Command::new("systemctl").args(["disable", "--now", UNIT]))?;
-    run(Command::new("systemctl").args(["stop", "adularia-origin.socket"]))?;
+    for socket in ["adularia-origin.socket", "adularia-update.socket"] {
+        run(Command::new("systemctl").args(["stop", socket]))?;
+    }
     if Path::new("/sys/fs/selinux/enforce").exists() && Path::new(setup::STAMP).exists() {
         run(Command::new("semodule").args(["-r", "adularia"]))?;
     }
@@ -291,21 +268,6 @@ mod tests {
         fs::remove_file(&path).unwrap();
         std::os::unix::fs::symlink(BIN, &path).unwrap();
         assert!(check_cli(&path).unwrap());
-    }
-
-    #[test]
-    fn updates_need_this_releases_host_files() {
-        let root = tempfile::tempdir().unwrap();
-        assert_eq!(outdated(root.path()), Some(FILES[0].0));
-        for (name, data) in FILES {
-            let path = root.path().join(name.trim_start_matches('/'));
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, data).unwrap();
-        }
-        assert_eq!(outdated(root.path()), None);
-        let (name, _) = FILES[FILES.len() - 1];
-        fs::write(root.path().join(name.trim_start_matches('/')), "old").unwrap();
-        assert_eq!(outdated(root.path()), Some(name));
     }
 
     #[test]

@@ -187,7 +187,7 @@ pub fn connect(name: &str) -> Result<()> {
 
     let dir = env::var_os("XDG_RUNTIME_DIR").context("missing runtime directory")?;
     let path = std::path::Path::new(&dir).join(format!("{name}-resolv.conf"));
-    crate::install::write(
+    adularia_helper::install::write(
         path.to_str().context("invalid runtime path")?,
         b"nameserver 169.254.1.1\n",
         0o644,

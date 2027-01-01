@@ -1,9 +1,11 @@
 //! Resolve one release without moving a local tag used by unselected servers.
-use crate::{
-    install::{self, REPO},
-    servers::{output, systemctl},
-};
+use crate::servers::{output, systemctl};
 use adularia_common::run;
+use adularia_helper::{
+    CLI,
+    install::{self, REPO},
+    setup, updates,
+};
 use anyhow::{Context, Result, bail, ensure};
 use std::{
     collections::BTreeMap,
@@ -146,46 +148,89 @@ fn release(channel: &str) -> Result<String> {
     Ok(image)
 }
 
+/// A tool of the release image that only reads. Nothing in it can reach the host.
+fn tool(image: &str, entrypoint: &str) -> Command {
+    let mut command = Command::new("podman");
+    command.args([
+        "run",
+        "--rm",
+        "--pull=never",
+        "--network=none",
+        "--read-only",
+        "--cap-drop=all",
+        "--security-opt=no-new-privileges",
+        &format!("--entrypoint={entrypoint}"),
+        image,
+    ]);
+    command
+}
+
+/// Replace the user's own CLI. Returns false if it is the same.
+pub fn install_cli(data: &[u8]) -> Result<bool> {
+    let path = Path::new(&env::var_os("HOME").context("missing HOME")?).join(CLI);
+    if fs::read(&path).is_ok_and(|old| old == data) {
+        return Ok(false);
+    }
+    install::write(path.to_str().context("invalid home folder")?, data, 0o755)?;
+    Ok(true)
+}
+
+/// Update what root runs, if this release changed it: through the update service, else with sudo.
+fn update_host(image: &str, dir: &Path, revision: u32) -> Result<()> {
+    let helper = dir.join("adularia-host-setup");
+    // Absent from local builds.
+    let signature = tool(image, "/usr/bin/cat")
+        .arg("/usr/share/adularia-host-setup.sig")
+        .stderr(Stdio::null())
+        .output()?;
+    if signature.status.success() {
+        let signature = String::from_utf8(signature.stdout)?;
+        match updates::send(revision, &signature, &fs::read(&helper)?) {
+            Ok(()) => {
+                println!("Updated the host setup");
+                return Ok(());
+            }
+            Err(err) => println!("The host setup needs sudo: {err:#}"),
+        }
+    } else {
+        println!("The host setup needs sudo: this build is not signed for automatic updates");
+    }
+    run(Command::new("sudo").arg(helper).arg("install-cli"))
+        .context("could not update the host setup. No server was updated")
+}
+
 fn update_cli(image: &str) -> Result<()> {
     let cache = PathBuf::from(env::var_os("HOME").context("missing HOME")?).join(".cache");
     fs::create_dir_all(&cache)?;
     let tmp = tempfile::tempdir_in(cache)?;
     let archive = tmp.path().join("host.tar.gz");
-    run(Command::new("podman")
-        .args([
-            "run",
-            "--rm",
-            "--pull=never",
-            "--network=none",
-            "--read-only",
-            "--cap-drop=all",
-            "--security-opt=no-new-privileges",
-            "--entrypoint=adularia-host-bundle",
-            image,
-        ])
-        .stdout(Stdio::from(fs::File::create(&archive)?)))
-    .context("host bundle export failed")?;
-    let exe = Command::new("tar")
-        .arg("-xzOf")
+    run(tool(image, "adularia-host-bundle").stdout(Stdio::from(fs::File::create(&archive)?)))
+        .context("host bundle export failed")?;
+    run(Command::new("tar")
+        .arg("-xzf")
         .arg(archive)
-        .arg("adularia/host/adularia-host")
-        .output()?;
-    ensure!(
-        exe.status.success() && exe.stdout.starts_with(b"\x7fELF"),
-        "invalid CLI in host bundle"
-    );
-    if fs::read(install::BIN).is_ok_and(|old| old == exe.stdout) {
-        println!("CLI already current");
-        return Ok(());
+        .arg("-C")
+        .arg(tmp.path())
+        .arg("adularia/host"))?;
+    let dir = tmp.path().join("adularia/host");
+    let cli = fs::read(dir.join("adularia-host"))?;
+    ensure!(cli.starts_with(b"\x7fELF"), "invalid CLI in host bundle");
+    // Releases before 0.5.0 have no revision. Going back to one leaves the newer host setup alone.
+    let revision = updates::number(&fs::read_to_string(dir.join("revision")).unwrap_or_default());
+    if revision > updates::installed() {
+        update_host(image, &dir, revision)?;
     }
-    let path = tmp.path().join("adularia-host");
-    install::write(
-        path.to_str().context("invalid cache path")?,
-        &exe.stdout,
-        0o700,
-    )?;
-    run(Command::new("sudo").arg(path).arg("install-cli"))?;
-    println!("Updated CLI and host helper");
+    if Path::new(install::BIN).is_file() {
+        setup::ready()?;
+    }
+    println!(
+        "{}",
+        if install_cli(&cli)? {
+            "Updated CLI"
+        } else {
+            "CLI already current"
+        }
+    );
     Ok(())
 }
 

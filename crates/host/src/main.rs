@@ -1,18 +1,12 @@
-mod apparmor;
 mod cap;
 mod compat;
-mod dev;
 mod gateway;
 mod gpu;
 mod info;
-mod install;
 mod instance;
 mod manifests;
-mod origin;
-mod pad;
 mod proton;
 mod servers;
-mod setup;
 mod update;
 mod web;
 use adularia_common::arguments;
@@ -47,23 +41,16 @@ fn selector(args: Vec<OsString>) -> Result<(Vec<OsString>, Option<String>)> {
 }
 
 fn main() -> Result<()> {
-    if let [_, op, name] = env::args_os().collect::<Vec<_>>().as_slice()
+    let argv: Vec<_> = env::args_os().skip(1).collect();
+    if adularia_helper::dispatch(&argv)? {
+        return Ok(());
+    }
+    if let [op, name] = argv.as_slice()
         && op == "gateway"
     {
         return gateway::connect(name.to_str().context("invalid instance")?);
     }
-    // The boot unit runs this executable without arguments. udev and its services name a device.
-    let argv: Vec<_> = env::args_os().skip(1).collect();
-    let argv: Vec<_> = argv.iter().filter_map(|arg| arg.to_str()).collect();
-    match argv[..] {
-        ["origin"] => return origin::answer(),
-        ["origin", input] => return origin::ask(input),
-        ["pad", node] => return pad::assign(node),
-        ["hidraw", "add", node] => return dev::add(node),
-        ["hidraw", "remove", node] => return dev::remove(node),
-        _ => {}
-    }
-    let (cmd, args) = arguments(&[("install.sh", "install"), ("adularia-host-setup", "setup")]);
+    let (cmd, args) = arguments(&[]);
     if matches!(cmd.as_str(), "help" | "--help" | "-h" | "") {
         println!(
             "adularia quickstart | add [NAME] [--tailscale-only] | list | info | version
@@ -91,7 +78,14 @@ Host administration: install [USER] | setup | doctor | uninstall"
             exe.file_name().is_some_and(|name| name == "adularia-host"),
             "run quickstart from the extracted release"
         );
-        return adularia_common::run(std::process::Command::new("sudo").arg(exe).arg("install"));
+        // First, so that running servers keep a CLI to start with.
+        update::install_cli(&std::fs::read(&exe)?)?;
+        let helper = exe.with_file_name("adularia-host-setup");
+        return adularia_common::run(
+            std::process::Command::new("sudo")
+                .arg(helper)
+                .arg("install"),
+        );
     }
     if matches!(
         cmd.as_str(),
@@ -160,18 +154,5 @@ Host administration: install [USER] | setup | doctor | uninstall"
         }
         return servers::dispatch(cmd, &args);
     }
-    ensure!(Uid::effective().is_root(), "run adularia as root");
-    match (cmd.as_str(), args.as_slice()) {
-        ("install", []) => {
-            install::install(&env::var("SUDO_USER").context("specify the Quadlet owner")?)
-        }
-        ("install", [name]) => install::install(name.to_str().context("invalid user")?),
-        ("install-cli", []) => install::replace_cli(),
-        ("setup", []) => setup::setup(),
-        ("doctor", []) => setup::doctor(),
-        ("uninstall", []) => install::uninstall(),
-        _ => bail!(
-            "usage: adularia quickstart | tailscale | install USER | setup | doctor | uninstall | version"
-        ),
-    }
+    bail!("unknown command {cmd}. Run adularia help")
 }

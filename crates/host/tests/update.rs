@@ -44,14 +44,24 @@ case "$1" in
  run) case "$*" in
     *moonshine*) echo 'name = "demo"'
       for p in 47984 47989 47990 47998 47999 48000 48010; do echo "port = $p"; done;;
+    *adularia-host-setup.sig) exit 1;;
     *) echo bundle;;
  esac;;
  container) if test -e "$HOME/mismatch" && test -e "$HOME/$5.service"; then echo wrong; elif test -e "$HOME/previous"; then echo "$PREVIOUS"; elif test -e "$HOME/current" || test -e "$HOME/$5.service"; then echo "$DIGEST"; else echo old; fi;;
  *) exit 2;;
 esac"#,
     );
-    stub("sudo", "test \"$2\" = install-cli");
-    stub("tar", r#"printf '\177ELFfake'"#);
+    stub(
+        "sudo",
+        "test \"$2\" = install-cli && test ! -e \"$HOME/no-sudo\"",
+    );
+    // Newer than any helper that this machine may have, unless the release predates revisions.
+    stub(
+        "tar",
+        r#"/bin/mkdir -p "$4/$5"
+printf '\177ELFfake' >"$4/$5/adularia-host"
+test -e "$HOME/old-release" || echo "4000000000 hash" >"$4/$5/revision""#,
+    );
     stub(
         "systemctl",
         r#"
@@ -104,8 +114,22 @@ exit 0"#,
         assert!(calls().is_empty());
     }
     ok(run(&["update-cli"]));
-    assert!(calls().contains("install-cli") && !calls().contains("systemctl"));
-    assert!(!pin("alice").exists());
+    assert!(calls().contains("host/adularia-host-setup install-cli"));
+    assert!(!calls().contains("systemctl") && !pin("alice").exists());
+    let cli = home.join(adularia_helper::CLI);
+    assert!(fs::read(&cli).unwrap().ends_with(b"ELFfake"));
+    // Without new host files, the CLI changes without sudo.
+    fs::write(home.join("old-release"), "").unwrap();
+    fs::remove_file(&cli).unwrap();
+    ok(run(&["update-cli"]));
+    assert!(cli.is_file() && !calls().contains("sudo"));
+    fs::remove_file(home.join("old-release")).unwrap();
+    // A refused host update leaves everything else alone.
+    fs::remove_file(&cli).unwrap();
+    fs::write(home.join("no-sudo"), "").unwrap();
+    assert!(!run(&["update"]).status.success());
+    assert!(!cli.exists() && !calls().contains("systemctl"));
+    fs::remove_file(home.join("no-sudo")).unwrap();
     fs::write(home.join("reject"), "").unwrap();
     assert!(!run(&["update"]).status.success());
     assert!(!calls().contains("sudo") && !calls().contains("systemctl"));

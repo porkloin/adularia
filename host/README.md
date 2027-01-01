@@ -60,8 +60,7 @@ and run `adularia quickstart`. The installer loads `/etc/apparmor.d/adularia-gam
 It applies to the image’s `/usr/libexec/adularia/init` and its children so Moonshine
 and Steam can create nested sandboxes. The host-wide restriction stays enabled.
 
-When upgrading an existing installation, use the new host bundle and matching image.
-`adularia update-cli` alone does not install host policy. Check it with `sudo adularia doctor`.
+Check it with `sudo adularia doctor`.
 
 ## NVIDIA
 
@@ -84,7 +83,8 @@ and CDI registration.
 
 ## Maintenance
 
-The installer puts its program in `/var/lib/adularia` and links `/usr/local/bin/adularia` to it.
+Root runs a small program of its own, `/var/lib/adularia/adularia-host-setup`, for the boot setup and the devices.
+Your commands run from `~/.local/lib/adularia/adularia`. `/usr/local/bin/adularia` starts either one.
 Run `sudo adularia doctor` to check setup.
 
 On image-based systems such as Bazzite and Silverblue, Easy Anti-Cheat's Linux version makes
@@ -98,17 +98,26 @@ Older mounts and permissions granted by `share-library` can still allow host wri
 Review the existing Quadlet, its drop-ins and library ACLs before upgrading.
 
 **Updates.** Run `adularia update` as your regular user. Use `update --id NAME` for one server or `update-cli` for the CLI alone.
-Updates fetch signed images by digest. The CLI stays on `latest` and shares
-one executable with the gateway helper, replaced with sudo. Server updates pin the game and its optional
+Updates fetch signed images by digest. The CLI stays on `latest`. Server updates pin the game and its optional
 web relay in `90-adularia-image.conf`. Only running containers on an older image
 restart. If a restart fails, the updater attempts to restore that unit's previous
 selection. Completed updates stay in place.
 
-Update commands leave Tailscale, host policy and base Quadlets alone. For changes
-to those files, use the matching release bundle or your provisioning system.
+Update commands leave Tailscale and base Quadlets alone.
+
+**Host updates without sudo.** Some releases change the files that root owns. `adularia update` passes them to a root
+service, `adularia-update`, which installs them only if Adularia's release key signed them and they are newer than the
+installed ones. It answers only the Quadlet owner and has no network access. To approve these updates with sudo
+instead, add this line to `/etc/adularia/host.conf`:
+
+```ini
+UPDATES=sudo
+```
+
+Local builds are not signed, so they ask for sudo. Updating from 0.4.0 or earlier asks for it one last time.
 
 **Remove.** Stop the pods, remove their user Quadlets and run
-`systemctl --user daemon-reload`. Run `sudo adularia/host/adularia uninstall`
-from the matching bundle and reboot. Data, library permissions, the account,
-`host.conf`, signature trust and lingering remain. For image-managed installs,
+`systemctl --user daemon-reload`. Run `sudo adularia uninstall`
+and reboot. Data, library permissions, the account,
+`host.conf`, signature trust, lingering and `~/.local/lib/adularia` remain. For image-managed installs,
 remove the integration from the image instead.
