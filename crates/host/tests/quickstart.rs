@@ -39,7 +39,11 @@ echo "$*" > "$HOME/log"
     assert!(status.success());
     assert_eq!(
         fs::read_to_string(home.join("log")).unwrap(),
-        format!("{} install\n", exe.display())
+        format!("{}-setup install\n", exe.display())
+    );
+    assert_eq!(
+        fs::read(home.join(adularia_helper::CLI)).unwrap(),
+        fs::read(&exe).unwrap()
     );
     assert!(!home.join(".config").exists() && !home.join("games").exists());
 }

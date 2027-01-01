@@ -57,10 +57,10 @@ RUN mkdir -p /bundle/adularia/licenses && \
     cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" /bundle/adularia/licenses/ && \
     cargo run --locked -q -p adularia-checks -- notices > /bundle/adularia/licenses/crates.txt && \
     cp -r host quadlet /bundle/adularia/ && cp cosign.pub /bundle/adularia/host/ && \
-    cp target/x86_64-unknown-linux-musl/release/adularia-host /bundle/adularia/host/ && \
+    cp target/x86_64-unknown-linux-musl/release/adularia-host \
+        target/x86_64-unknown-linux-musl/release/adularia-host-setup /bundle/adularia/host/ && \
     cd /bundle/adularia/host && \
-    ln -s adularia-host adularia && ln -s adularia-host install.sh && \
-    ln -s adularia-host adularia-host-setup && tar -C /bundle -czf /adularia.tar.gz adularia
+    ln -s adularia-host adularia && ln -s adularia-host-setup install.sh && tar -C /bundle -czf /adularia.tar.gz adularia
 
 
 FROM builder AS checked

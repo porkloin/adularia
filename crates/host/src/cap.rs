@@ -1,10 +1,8 @@
 //! Persistent quotas belong to the Quadlet. Temporary overrides live only in
 //! the user manager's runtime directory and disappear on reboot.
-use crate::{
-    install,
-    servers::{output, systemctl},
-};
+use crate::servers::{output, systemctl};
 use adularia_common::run;
+use adularia_helper::install;
 use anyhow::{Context, Result, bail, ensure};
 use std::{
     env,

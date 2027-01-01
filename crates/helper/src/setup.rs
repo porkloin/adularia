@@ -34,14 +34,24 @@ fn parse(text: &str) -> Result<&str> {
         .and_then(|s| s.strip_suffix('"'))
         .unwrap_or(name))
 }
-pub fn configured() -> Result<String> {
+fn config() -> Result<String> {
     let stat =
         fs::symlink_metadata(CONF).context("install or provision /etc/adularia/host.conf")?;
     ensure!(
         stat.is_file() && stat.uid() == 0 && stat.mode() & 0o022 == 0,
         "unsafe {CONF} ownership or permissions"
     );
-    Ok(parse(&fs::read_to_string(CONF)?)?.to_owned())
+    Ok(fs::read_to_string(CONF)?)
+}
+pub fn configured() -> Result<String> {
+    Ok(parse(&config()?)?.to_owned())
+}
+/// The administrator can ask for sudo on every host update.
+pub fn automatic() -> Result<bool> {
+    Ok(!config()?
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .any(|(key, value)| key.trim() == "UPDATES" && value.trim() == "sudo"))
 }
 
 // Use host NSS, including on hosts where the static binary's libc cannot load NSS plugins.
@@ -81,6 +91,10 @@ fn mapped(text: &str, user: &str, uid: &str, owner: u32) -> Result<u32> {
         return Ok(first + 1000);
     }
     bail!("no subordinate IDs for {user}")
+}
+
+pub fn uid(user: &str) -> Result<u32> {
+    Ok(entry("passwd", user)?.context("unknown Quadlet owner")?[2].parse()?)
 }
 
 pub fn identity(user: &str, required: bool) -> Result<(u32, u32)> {
@@ -228,6 +242,14 @@ pub fn doctor() -> Result<()> {
     }
     ready()?;
     println!("Host account, devices and trust policy checked");
+    println!(
+        "Host updates ask for sudo: {}",
+        if automatic()? && Path::new(crate::updates::SOCKET).exists() {
+            "no"
+        } else {
+            "yes"
+        }
+    );
     Ok(())
 }
 

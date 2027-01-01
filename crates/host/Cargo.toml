@@ -9,6 +9,7 @@ license = "BSD-2-Clause"
 keyvalues-parser = "0.2.4"
 anyhow.workspace = true
 adularia-common.workspace = true
+adularia-helper.workspace = true
 nix.workspace = true
 rustix = { version = "1", features = ["fs", "process"] }
 tempfile.workspace = true

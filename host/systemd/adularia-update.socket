@@ -1,0 +1,11 @@
+# The Quadlet owner hands over a new version of the root-owned host files here, instead of using sudo.
+# The service refuses other users, and anything that Adularia's release key did not sign.
+[Unit]
+Description=adularia signed host updates
+
+[Socket]
+ListenStream=/run/adularia/update.sock
+SocketMode=0666
+Accept=yes
+MaxConnections=4
+RemoveOnStop=yes

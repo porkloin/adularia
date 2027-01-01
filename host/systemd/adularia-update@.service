@@ -1,0 +1,12 @@
+# Installs one signed update of adularia's host files. It gets the files from the user, so it needs no network.
+[Unit]
+Description=adularia signed host update
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/var/lib/adularia/adularia-host-setup receive
+StandardInput=socket
+StandardError=journal
+RuntimeMaxSec=300
+PrivateNetwork=yes
+ProtectHome=yes
