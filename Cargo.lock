@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "adularia"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "adularia-common",
  "anyhow",
@@ -16,7 +16,7 @@ dependencies = [
 
 [[package]]
 name = "adularia-checks"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "adularia-common",
  "anyhow",
@@ -27,14 +27,14 @@ dependencies = [
 
 [[package]]
 name = "adularia-common"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
 ]
 
 [[package]]
 name = "adularia-helper"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "adularia-common",
  "anyhow",
@@ -49,7 +49,7 @@ dependencies = [
 
 [[package]]
 name = "adularia-host"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "adularia-common",
  "adularia-helper",
