@@ -85,7 +85,8 @@ REGISTRY
 }
 POLICY
     echo "Downloading and verifying $repo:latest"
-    skopeo --registries.d "$tmp" --policy "$tmp/policy.json" copy --quiet \
+    # Ubuntu lets Podman create a user namespace, but not Skopeo.
+    podman unshare skopeo --registries.d "$tmp" --policy "$tmp/policy.json" copy --quiet \
         --digestfile "$tmp/digest" "docker://$repo:latest" "containers-storage:$repo:latest"
 }
 
